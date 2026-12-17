@@ -11,12 +11,20 @@ SPLIT_URL="https://cdn.jsdelivr.net/gh/amazon-science/spot-diff@main/split_csv/1
 SPLIT_API_URL="https://api.github.com/repos/amazon-science/spot-diff/contents/split_csv/1cls.csv"
 PYTHON_BIN="${PYTHON:-python}"
 
+has_official_split_header() {
+  local header
+  header="$(head -n 1 "$1" | tr -d '\r')"
+  [[ "$header" == "object,split,label,image,mask" ]]
+}
+
 mkdir -p "$RAW_DIR" "$(dirname "$SPLIT_FILE")"
-if [[ ! -s "$ARCHIVE" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then
+if [[ ! -f "$ARCHIVE" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then
   echo "Downloading official VisA archive (large download)..."
   curl --fail --location --retry 3 --connect-timeout 30 --max-time 21600 \
     --output "$ARCHIVE.part" "$VISA_URL"
   mv "$ARCHIVE.part" "$ARCHIVE"
+else
+  echo "Archive already exists; skipping download: $ARCHIVE"
 fi
 
 # Compare against S3's current object size and validate the tar index before extraction.
@@ -35,7 +43,7 @@ fi
 echo "Archive size verified: $ACTUAL_BYTES bytes. Checking tar index..."
 tar -tf "$ARCHIVE" >/dev/null
 
-if [[ ! -s "$SPLIT_FILE" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then
+if [[ ! -f "$SPLIT_FILE" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then
   echo "Downloading the official 1-class split definition..."
   if ! curl --fail --location --retry 3 --connect-timeout 30 --max-time 300 \
     --output "$SPLIT_FILE.part" "$SPLIT_URL"; then
@@ -44,12 +52,19 @@ if [[ ! -s "$SPLIT_FILE" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then
       --header "Accept: application/vnd.github.raw" \
       --output "$SPLIT_FILE.part" "$SPLIT_API_URL"
   fi
-  if ! head -n 1 "$SPLIT_FILE.part" | grep -q '^object,split,label,image,mask$'; then
+  if ! has_official_split_header "$SPLIT_FILE.part"; then
     echo "Downloaded split file does not have the official 1-class CSV header." >&2
     rm -f "$SPLIT_FILE.part"
     exit 1
   fi
   mv "$SPLIT_FILE.part" "$SPLIT_FILE"
+else
+  echo "Split CSV already exists; skipping download: $SPLIT_FILE"
+fi
+if ! has_official_split_header "$SPLIT_FILE"; then
+  echo "Existing split CSV has an unexpected header: $SPLIT_FILE" >&2
+  echo "The file was not downloaded again. Remove it or set FORCE_DOWNLOAD=1 to replace it." >&2
+  exit 1
 fi
 
 if [[ ! -f "$RAW_DIR/.extracted" || "${FORCE_DOWNLOAD:-0}" == "1" ]]; then

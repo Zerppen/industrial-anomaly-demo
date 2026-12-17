@@ -26,7 +26,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from src.data.visa_dataset import VisADataset
-from src.engine.common import build_model, checkpoint_path, load_config
+from src.engine.common import apply_overrides, build_model, checkpoint_path, load_config
 from src.visualization.heatmap import save_heatmap
 
 
@@ -83,7 +83,7 @@ def _evaluate_category(
 
     model = build_model(config, device_override)
     model.set_memory_bank(state["memory_bank"])
-    image_size = int(config["data"]["image_size"])
+    image_size = int(metadata.get("image_size", config["data"]["image_size"]))
     dataset = VisADataset(config["data"]["root"], category, "test", image_size)
     workers = int(config["runtime"].get("num_workers", 0))
     loader = DataLoader(
@@ -196,10 +196,23 @@ def evaluate_category(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--data", type=Path, help="VisA prepared root; overrides data.root")
     parser.add_argument("--category", default="all", help="VisA category or 'all'")
     parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"))
+    parser.add_argument("--batch-size", type=int, help="Images per evaluation batch")
+    parser.add_argument("--workers", type=int, help="DataLoader worker processes; use 0 on macOS")
     args = parser.parse_args()
-    config = load_config(args.config)
+    config = apply_overrides(
+        load_config(args.config),
+        data_root=args.data,
+        device=args.device,
+        batch_size=args.batch_size,
+        workers=args.workers,
+    )
+    if config["evaluation"]["batch_size"] < 1:
+        parser.error("--batch-size must be positive")
+    if config["runtime"]["num_workers"] < 0:
+        parser.error("--workers must be zero or a positive integer")
     categories = config["data"]["categories"] if args.category == "all" else [args.category]
     unknown = set(categories) - set(config["data"]["categories"])
     if unknown:

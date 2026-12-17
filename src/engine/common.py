@@ -25,6 +25,40 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     return config
 
 
+def apply_overrides(
+    config: dict[str, Any],
+    *,
+    data_root: str | Path | None = None,
+    device: str | None = None,
+    batch_size: int | None = None,
+    workers: int | None = None,
+    image_size: int | None = None,
+    epochs: int | None = None,
+    memory_bank_size: int | None = None,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """Apply CLI overrides to the shared YAML configuration in place."""
+    if data_root is not None:
+        root = Path(data_root).expanduser()
+        config["data"]["root"] = root if root.is_absolute() else PROJECT_ROOT / root
+    if device is not None:
+        config["runtime"]["device"] = device
+    if batch_size is not None:
+        config["training"]["batch_size"] = batch_size
+        config["evaluation"]["batch_size"] = batch_size
+    if workers is not None:
+        config["runtime"]["num_workers"] = workers
+    if image_size is not None:
+        config["data"]["image_size"] = image_size
+    if epochs is not None:
+        config["training"]["epochs"] = epochs
+    if memory_bank_size is not None:
+        config["model"]["memory_bank_size"] = memory_bank_size
+    if seed is not None:
+        config["seed"] = seed
+    return config
+
+
 def build_model(config: dict[str, Any], device_override: str | None = None) -> PatchCore:
     runtime = config["runtime"]
     model_config = config["model"]

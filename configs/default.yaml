@@ -33,6 +33,7 @@ model:
   memory_bank_size: 10000
 
 training:
+  epochs: 1  # PatchCore is a one-pass, non-gradient feature-bank method
   batch_size: 4
   calibration_fraction: 0.1
   image_threshold_quantile: 0.99

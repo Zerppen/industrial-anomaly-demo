@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader, random_split
 from tqdm import tqdm
 
 from src.data.visa_dataset import VisADataset
-from src.engine.common import build_model, checkpoint_path, load_config
+from src.engine.common import apply_overrides, build_model, checkpoint_path, load_config
 from src.models.patchcore import PatchCore
 
 
@@ -71,12 +71,34 @@ def _calibrate_thresholds(
     pixel_threshold = float(np.quantile(np.concatenate(normal_pixel_scores), pixel_quantile))
     return image_threshold, pixel_threshold
 
+"""PatchCore 的“训练”与分类网络的训练不同。它不会用缺陷标签反复更新权重，而是：
 
+用 ImageNet 预训练的 backbone 提取正常训练图像的 patch 特征；
+从这些特征中建立有界 Memory Bank；
+检测时比较新图像 patch 与库中最近特征的距离，距离越大越异常。
+因此，重复多轮不会像梯度训练那样逐步优化参数；当前实现采用一次遍历建库。项目里的 epochs: 1 表示这个流程的一次特征库构建，不表示训练了一个 epoch 后选出“最佳权重”。
+
+怎么判断模型好不好？ PatchCore 没有“最佳 epoch”的选择过程。应在独立验证集上比较不同设置，例如 backbone、Memory Bank 大小、patch 采样和图像分辨率，并根据图像级及像素级指标选择配置。当前留出的正常样本用于校准阈值，不足以评估缺陷检测能力；完整评估需要带缺陷标签和掩码的验证数据。测试集应留到最终评估，不能用于调参。
+
+也就是说，checkpoint 保存的是已建好的特征库和校准阈值，不是按 epoch 挑出的最优神经网络权重。
+https://anomalib.readthedocs.io/en/stable/markdown/guides/reference/models/image/patchcore.html
+
+"""
 def _train_category(config: dict[str, Any], category: str, device_override: str | None) -> Path:
     data_config = config["data"]
     runtime = config["runtime"]
     training = config["training"]
     seed = int(config.get("seed", 42))
+    epochs = int(training.get("epochs", 1))
+    if epochs != 1:
+        raise ValueError(
+            "Anomalib PatchCore has no optimizer/epoch loop; training is one feature-bank pass. "
+            "Set --epochs 1."
+        )
+    if int(training.get("batch_size", 4)) < 1:
+        raise ValueError("batch_size must be positive")
+    if int(runtime.get("num_workers", 0)) < 0:
+        raise ValueError("workers must be zero or a positive integer")
     _seed_everything(seed)
     threads = int(runtime.get("cpu_threads", 4))
     if threads > 0:
@@ -173,10 +195,37 @@ def train_category(config: dict[str, Any], category: str, device_override: str |
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--data", type=Path, help="VisA prepared root; overrides data.root")
     parser.add_argument("--category", default="all", help="VisA category or 'all'")
     parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"))
+    parser.add_argument("--epochs", type=int, help="PatchCore uses exactly one feature-bank pass")
+    parser.add_argument("--batch-size", type=int, help="Images per feature-extraction batch")
+    parser.add_argument("--img-size", type=int, help="Input width and height in pixels")
+    parser.add_argument("--workers", type=int, help="DataLoader worker processes; use 0 on macOS")
+    parser.add_argument("--memory-bank-size", type=int, help="Maximum retained normal patch embeddings")
+    parser.add_argument("--seed", type=int, help="Random seed for calibration split and patch sampling")
     args = parser.parse_args()
-    config = load_config(args.config)
+    config = apply_overrides(
+        load_config(args.config),
+        data_root=args.data,
+        device=args.device,
+        batch_size=args.batch_size,
+        workers=args.workers,
+        image_size=args.img_size,
+        epochs=args.epochs,
+        memory_bank_size=args.memory_bank_size,
+        seed=args.seed,
+    )
+    if config["training"].get("epochs", 1) != 1:
+        parser.error("PatchCore is non-gradient and uses one feature-bank pass; --epochs must be 1")
+    if config["training"]["batch_size"] < 1:
+        parser.error("--batch-size must be positive")
+    if config["runtime"]["num_workers"] < 0:
+        parser.error("--workers must be zero or a positive integer")
+    if config["data"]["image_size"] < 32:
+        parser.error("--img-size must be at least 32")
+    if config["model"]["memory_bank_size"] < 1:
+        parser.error("--memory-bank-size must be positive")
     categories = config["data"]["categories"] if args.category == "all" else [args.category]
     unknown = set(categories) - set(config["data"]["categories"])
     if unknown:
