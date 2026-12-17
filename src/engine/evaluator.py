@@ -80,6 +80,21 @@ def _evaluate_category(
     metadata = state.get("metadata", {})
     if metadata.get("category") != category:
         raise ValueError(f"Checkpoint category mismatch: expected {category}, got {metadata.get('category')}")
+    expected_model = {
+        "backbone": str(config["model"].get("backbone", "wide_resnet50_2")),
+        "layers": list(config["model"].get("layers", ["layer2", "layer3"])),
+        "num_neighbors": int(config["model"].get("num_neighbors", 9)),
+    }
+    mismatches = {
+        key: (metadata.get(key), value)
+        for key, value in expected_model.items()
+        if metadata.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(
+            f"Checkpoint settings differ from current config: {mismatches}. "
+            "Retrain with the current configuration before evaluating."
+        )
 
     model = build_model(config, device_override)
     model.set_memory_bank(state["memory_bank"])
@@ -154,6 +169,7 @@ def _evaluate_category(
         "pixel_metric_size": [metric_size, metric_size],
         "image_level": image_metrics,
         "pixel_level": pixel_metrics,
+        "validation_threshold_selection": metadata.get("threshold_selection"),
         "visualizations_saved": saved_normal + saved_anomaly,
     }
     output_dir.mkdir(parents=True, exist_ok=True)

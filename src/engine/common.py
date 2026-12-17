@@ -35,6 +35,8 @@ def apply_overrides(
     image_size: int | None = None,
     epochs: int | None = None,
     memory_bank_size: int | None = None,
+    coreset_strategy: str | None = None,
+    coreset_candidate_size: int | None = None,
     seed: int | None = None,
 ) -> dict[str, Any]:
     """Apply CLI overrides to the shared YAML configuration in place."""
@@ -54,6 +56,10 @@ def apply_overrides(
         config["training"]["epochs"] = epochs
     if memory_bank_size is not None:
         config["model"]["memory_bank_size"] = memory_bank_size
+    if coreset_strategy is not None:
+        config["model"]["coreset_strategy"] = coreset_strategy
+    if coreset_candidate_size is not None:
+        config["model"]["coreset_candidate_size"] = coreset_candidate_size
     if seed is not None:
         config["seed"] = seed
     return config

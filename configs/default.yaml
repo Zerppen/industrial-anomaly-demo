@@ -9,6 +9,7 @@ runtime:
 
 data:
   root: datasets/visa/1cls
+  validation_fraction: 0.2 # Stratified carve-out from the official test rows; remaining rows stay held out
   categories:
     - candle
     - capsules
@@ -26,18 +27,21 @@ data:
 
 model:
   implementation: anomalib.models.Patchcore
-  backbone: resnet18
+  backbone: wide_resnet50_2
   pretrained: true
   layers: [layer2, layer3]
-  num_neighbors: 1
+  num_neighbors: 9
   memory_bank_size: 10000
+  coreset_strategy: kcenter # Compare with random on the same validation split before changing
+  coreset_candidate_size: 40000 # KCenterGreedy sees a bounded random candidate pool; about 1/4 becomes the bank
 
 training:
   epochs: 1  # PatchCore is a one-pass, non-gradient feature-bank method
   batch_size: 4
-  calibration_fraction: 0.1
-  image_threshold_quantile: 0.99
-  pixel_threshold_quantile: 0.995
+  image_threshold_strategy: target_recall # maximize threshold subject to this validation recall
+  image_target_recall: 0.95
+  pixel_threshold_strategy: f1 # validation F1 balances pixel precision and recall
+  pixel_target_recall: 0.9 # used only when pixel_threshold_strategy is target_recall
 
 evaluation:
   batch_size: 4

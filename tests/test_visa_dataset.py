@@ -19,7 +19,7 @@ def test_visa_dataset_returns_normalized_images_and_masks(tmp_path: Path) -> Non
     _write_rgb(category_root / "test" / "bad" / "defect.png", (200, 30, 30))
     mask = np.zeros((32, 40), dtype=np.uint8)
     mask[8:24, 10:30] = 255
-    mask_dir = category_root / "ground_truth" / "bad"
+    mask_dir = category_root / "ground_truth" / "test" / "bad"
     mask_dir.mkdir(parents=True)
     Image.fromarray(mask).save(mask_dir / "defect.png")
 

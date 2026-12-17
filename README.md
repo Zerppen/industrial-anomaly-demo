@@ -6,9 +6,10 @@
 
 ## 功能
 
-- 使用 VisA 官方 `1cls.csv` 划分：训练只读取正常样本；为阈值校准从正常训练图像中留出小部分。
+- 使用 VisA 官方 `1cls.csv` 划分：训练只读取正常样本；再从官方 test 按类别标签分层抽取一部分为 validation，剩余样本作为本项目最终 test。
 - 直接使用 Anomalib 的 `Patchcore` / `PatchcoreModel` 执行特征提取、patch embedding、最近邻异常分数和 anomaly map 生成。
-- 训练期逐批收集 Anomalib 的正常 patch embeddings，并用有界随机优先级 reservoir 保留 Memory Bank，避免将整个 VisA 类别的 embeddings 同时驻留内存；推理时由 Anomalib 模型计算异常分数和热力图。
+- 训练期逐批收集 Anomalib 的正常 patch embeddings；支持有界随机 reservoir 和 Anomalib `KCenterGreedy` 两种 Memory Bank 采样策略。
+- 使用带标签 validation split 选择图像/像素阈值，最终 test 不参与阈值选择。
 - 输出图像级 ROC-AUC、Average Precision、Precision/Recall/F1 及混淆矩阵；输出像素级定位 ROC-AUC、Average Precision、Precision/Recall/F1 及混淆矩阵。
 - 将输入图、异常分数热力图和叠加图保存为 PNG，并写出 JSON 指标文件。
 - `device` 是实际模型计算设备：Apple Silicon 默认优先 MPS，显式 `--device cpu` 时在 CPU 上做特征提取和 PatchCore 最近邻计算；MPS 失败时可按类别回退 CPU。
@@ -39,19 +40,20 @@ bash scripts/download_visa.sh
 ```text
 datasets/visa/1cls/<category>/
 ├── train/good/                 # 仅正常训练图像
-├── test/good/                  # 正常测试图像
-├── test/bad/                   # 异常测试图像
-└── ground_truth/bad/           # 对应二值缺陷掩码
+├── val/good|bad/               # 从官方 test 按类别分层抽出的验证子集
+├── test/good|bad/              # 剩余 held-out 测试子集
+└── ground_truth/{val,test}/bad/ # 对应二值缺陷掩码
 ```
 
-下载和解包位置默认位于 `datasets/visa/`，下载归档与生成数据均被 Git 忽略。可以通过环境变量 `DATA_DIR` 更改位置；`PYTHON` 可指定 Python 可执行文件。单类别转换也可以单独运行：
+默认 `VALIDATION_FRACTION=0.2`，按 category 和 normal/anomaly 分层抽取；`SEED=42` 保证重复准备得到相同划分。由于从官方 test 留出 validation，项目剩余 test 子集不再等同于原始完整官方 benchmark。严谨报告标准 VisA 指标时，应另行保留完整官方 test，或使用独立采集的 validation 数据。下载和解包位置默认位于 `datasets/visa/`，下载归档与生成数据均被 Git 忽略。脚本会检查文件存在：已有归档/CSV 会跳过对应下载；若要强制重新下载，设置 `FORCE_DOWNLOAD=1`。可以通过环境变量 `DATA_DIR` 更改位置；`PYTHON` 可指定 Python 可执行文件。单类别转换也可以单独运行：
 
 ```bash
 python scripts/prepare_visa.py \
   --source-root datasets/visa/raw/VisA \
   --split-file datasets/visa/split_csv/1cls.csv \
   --output-root datasets/visa/1cls \
-  --categories candle
+  --categories candle \
+  --validation-fraction 0.2 --seed 42
 ```
 
 如果归档内部目录不是 `raw/VisA`，请将 `--source-root` 指向包含 `candle/`、`capsules/` 等类别目录的目录。默认类别列表为 `candle`、`capsules`、`cashew`、`chewinggum`、`fryum`、`macaroni1`、`macaroni2`、`pcb1`、`pcb2`、`pcb3`、`pcb4`、`pipe_fryum`。
@@ -72,11 +74,11 @@ python -m src.engine.trainer --category candle --device mps \
   --batch-size 8 --workers 0 --img-size 256 --memory-bank-size 10000 --seed 42
 ```
 
-支持 `--data`、`--device auto|mps|cpu|cuda`、`--batch-size`、`--workers`、`--img-size`、`--memory-bank-size`、`--seed` 和 `--config`。这些选项会覆盖 YAML 中对应设置，配置文件仍可作为可复现运行的默认记录。CPU 是 CPU 后端，并非 MPS：Apple Silicon 上 `auto` 通常选择 MPS；`--device cpu` 会强制使用 CPU。`--workers 0` 表示 DataLoader 在主进程加载数据，是 macOS 的稳定默认值，并不表示模型用 CPU 计算。
+支持 `--data`、`--device auto|mps|cpu|cuda`、`--batch-size`、`--workers`、`--img-size`、`--memory-bank-size`、`--coreset-strategy random|kcenter`、`--coreset-candidate-size`、`--seed` 和 `--config`。这些选项会覆盖 YAML 中对应设置，配置文件仍可作为可复现运行的默认记录。CPU 是 CPU 后端，并非 MPS：Apple Silicon 上 `auto` 通常选择 MPS；`--device cpu` 会强制使用 CPU。`--workers 0` 表示 DataLoader 在主进程加载数据，是 macOS 的稳定默认值，并不表示模型用 CPU 计算。
 
-PatchCore 是无梯度的正常特征建库算法，没有反向传播或优化器 epoch 循环；训练只遍历训练集一遍，因此 `training.epochs` 固定为 `1`。CLI 接受 `--epochs 1` 以便明确流程，设置其他值会给出错误，而不会重复遍历并无意改变 Memory Bank 抽样分布。每个类别独立建库，模型和校准阈值写入 `outputs/checkpoints/<category>/patchcore.pt`，训练摘要写入同目录 `training.json`。首次使用 `pretrained: true` 时，torchvision 会下载 ResNet-18 ImageNet 权重；需网络可达或预先缓存权重。无网络时可将配置的 `model.pretrained` 设为 `false`，但这会改变特征质量和结果。
+PatchCore 是无梯度的正常特征建库算法，没有反向传播或优化器 epoch 循环；训练只遍历训练集一遍，因此 `training.epochs` 固定为 `1`。CLI 接受 `--epochs 1` 以便明确流程，设置其他值会给出错误。每个类别独立建库，模型、validation 选出的阈值和验证统计写入 `outputs/checkpoints/<category>/patchcore.pt` 及 `training.json`。默认模型为 Anomalib 常用 `wide_resnet50_2` + `layer2/layer3`，`num_neighbors=9`。首次使用 `pretrained: true` 时，timm/torchvision 会按所选 backbone 下载 ImageNet 权重；需网络可达或预先缓存权重。无网络时可将配置的 `model.pretrained` 设为 `false`，但这会改变特征质量和结果。
 
-阈值从留出的正常校准样本计算：图像分数默认使用第 99 百分位数，像素分数默认使用第 99.5 百分位数。调节 `training.calibration_fraction`、`image_threshold_quantile`、`pixel_threshold_quantile` 前，应先保留独立验证集进行验证。
+训练使用所有官方 train 正常图片建立 Memory Bank，不再从训练集拿正常图校准。图像阈值默认按 validation 上 `image_target_recall=0.95` 选取：在满足目标召回率的阈值中选较高者，以减少误报；像素阈值默认最大化 validation F1。可分别把 `image_threshold_strategy` / `pixel_threshold_strategy` 设为 `f1` 或 `target_recall`。阈值选择统计会保存到训练 metadata 中。validation 参与阈值和超参数选择，不得再作为最终结果报告；最终指标只在留出的 test 子集计算。
 
 ## 测试与可视化
 
@@ -97,14 +99,14 @@ outputs/evaluations/<category>/
 
 `metrics.json` 分别记录图像级和像素级 ROC-AUC、Average Precision、Precision、Recall、F1、所用阈值及 `[TN, FP; FN, TP]` 混淆矩阵。像素级指标默认在 `128 × 128` 网格上计算，以减小内存需求；模型热力图仍按输入图像尺寸输出。`evaluation.max_visualizations` 控制每类最多导出的可视化数，`pixel_metric_size` 可调整像素指标分辨率。
 
-> 阈值只由训练集中的保留正常样本校准，不使用测试标签调阈值。不同类别之间的分数尺度不应直接比较。
+> 阈值只用 validation 的标签选择，不使用最终 test 标签调阈值。由于 validation 是从官方 test 派生，剩余 test 仅是本项目的 held-out 子集，不应宣称为完整官方 split 指标。不同类别之间的分数尺度不应直接比较。
 
 ## M5 Pro / 24 GB 内存建议
 
 - 默认 `device: auto` 会优先选择可用的 MPS；`num_workers: 0`、`batch_size: 4` 和 `image_size: 256` 是稳妥起点。
 - 默认 Memory Bank 上限为 10,000 个 patch；特征逐 batch 流过 Anomalib 模型，Memory Bank 位于所选计算设备。若系统内存紧张，可减少 `memory_bank_size`、`batch_size` 或 `image_size`。
 - Anomalib PatchCore 对最近邻搜索分块，计算发生在所选 `device` 上。MPS 使用统一内存，因此应从小 batch 开始。层 `layer2`/`layer3` 的 patch 数随图像分辨率增长，256×256 是默认质量/资源折中。
-- 此项目用 reservoir sampler 将整个类别的 embeddings 压缩成上限固定的均匀随机 patch 子集，再交给 Anomalib `PatchcoreModel` 的原生 Memory Bank、nearest-neighbor 和 anomaly-map 路径。此处的抽样策略不同于 Anomalib Lightning `Engine.fit()` 默认的 KCenterGreedy coreset；模型的特征与推理部分仍使用 Anomalib 官方实现。
+- 默认 `coreset_strategy=kcenter --coreset-candidate-size 40000`：先对全部 patch 做有界随机候选抽样，再调用 Anomalib `KCenterGreedy` 选候选池的约 1/4 作为 bank，以限制迭代耗时。与随机 reservoir 对比时使用同一 bank 大小和 validation split，例如 `--coreset-strategy random`；当前 candle 对照中，等大小 KCenter bank 的 validation image precision/F1 为 0.864/0.905，随机 bank 为 0.792/0.864；pixel F1 为 0.387 vs 0.367。结果仅说明本次 validation 上 KCenter 稍好，不代表所有类别都更优。KCenter 不是对全部 patches 做的精确全局 coreset。
 - 若 MPS 算子或内存分配失败，训练和评估会按当前类别重试 CPU（`runtime.mps_fallback_to_cpu: true`）。也可通过 `--device cpu` 显式使用 CPU。不要在同一进程里并行启动多个全量类别任务。
 - 在 24 GB 机器上首次完整处理 VisA 仍需考虑归档、解压数据、预训练权重、操作系统及其他应用占用；避免同时运行多个训练/评估进程。
 
@@ -130,14 +132,14 @@ pytest -q
 
 ### 模型与依赖许可清单
 
-本项目实际调用 `open-edge-platform/anomalib` 的 `anomalib.models.Patchcore`（底层 `PatchcoreModel`），没有自行实现特征抽取或异常距离推理。Anomalib 按 **Apache License 2.0** 发布，见 [Anomalib LICENSE](https://github.com/open-edge-platform/anomalib/blob/main/LICENSE)。配置使用 torchvision 的 ResNet-18 ImageNet 权重；torchvision 项目许可为 BSD-3-Clause。预训练权重所涉及的 ImageNet 数据/使用条件应与代码许可分开确认。
+本项目实际调用 `open-edge-platform/anomalib` 的 `anomalib.models.Patchcore`（底层 `PatchcoreModel`），没有自行实现特征抽取或异常距离推理。Anomalib 按 **Apache License 2.0** 发布，见 [Anomalib LICENSE](https://github.com/open-edge-platform/anomalib/blob/main/LICENSE)。默认 backbone 为 `wide_resnet50_2`，预训练权重由 timm/torchvision 下载；各项目许可及预训练权重涉及的 ImageNet 数据/使用条件应与本仓库代码许可分开确认。
 
 下表记录 Anomalib PatchCore 模型栈和项目直接使用的主要依赖许可证。Anomalib 2.9.1 声明需要 Lightning、timm、TorchMetrics 等运行依赖；其余传递依赖和打包许可证文件请以所安装版本的元数据为准：
 
 | 依赖 | 用途 | 许可证摘要 |
 |---|---|---|
 | PyTorch (`torch`) | 张量、MPS/CPU 运算 | Apache-2.0 与发行包中第三方组件许可证（包含 BSD、MIT 等） |
-| torchvision | ResNet-18 与图像操作 | BSD-3-Clause |
+| torchvision | Anomalib backbone / 图像操作 | BSD-3-Clause |
 | anomalib | 官方 Patchcore / PatchcoreModel | Apache-2.0 |
 | Lightning | Anomalib 训练/模型基类 | Apache-2.0 |
 | timm | Anomalib CNN 特征提取器 | Apache-2.0 |

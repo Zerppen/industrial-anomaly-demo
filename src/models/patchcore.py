@@ -1,4 +1,4 @@
-"""Memory-bank PatchCore with bounded CPU nearest-neighbor search for MPS systems."""
+"""Adapter for Anomalib PatchCore with a bounded normal-feature memory bank."""
 
 from __future__ import annotations
 

@@ -10,6 +10,8 @@ VISA_URL="https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922
 SPLIT_URL="https://cdn.jsdelivr.net/gh/amazon-science/spot-diff@main/split_csv/1cls.csv"
 SPLIT_API_URL="https://api.github.com/repos/amazon-science/spot-diff/contents/split_csv/1cls.csv"
 PYTHON_BIN="${PYTHON:-python}"
+VALIDATION_FRACTION="${VALIDATION_FRACTION:-0.2}"
+SEED="${SEED:-42}"
 
 has_official_split_header() {
   local header
@@ -81,5 +83,7 @@ VISA_ROOT="$(dirname "$(dirname "$ANNOTATION_FILE")")"
 "$PYTHON_BIN" "$ROOT_DIR/scripts/prepare_visa.py" \
   --source-root "$VISA_ROOT" \
   --split-file "$SPLIT_FILE" \
-  --output-root "$DATA_DIR/1cls"
+  --output-root "$DATA_DIR/1cls" \
+  --validation-fraction "$VALIDATION_FRACTION" \
+  --seed "$SEED"
 echo "VisA is prepared at $DATA_DIR/1cls"

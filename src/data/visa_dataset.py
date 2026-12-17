@@ -13,7 +13,7 @@ from torchvision.transforms import functional as TF
 
 
 class VisADataset(Dataset[tuple[torch.Tensor, int, torch.Tensor, str]]):
-    """Load normal-only training data or labeled test images and binary masks."""
+    """Load train normals or labeled validation/test images and binary masks."""
 
     def __init__(
         self,
@@ -22,8 +22,8 @@ class VisADataset(Dataset[tuple[torch.Tensor, int, torch.Tensor, str]]):
         split: str,
         image_size: int = 256,
     ) -> None:
-        if split not in {"train", "test"}:
-            raise ValueError("split must be 'train' or 'test'")
+        if split not in {"train", "val", "test"}:
+            raise ValueError("split must be 'train', 'val', or 'test'")
         if image_size < 32:
             raise ValueError("image_size must be at least 32 pixels")
         self.root = Path(root)
@@ -40,12 +40,12 @@ class VisADataset(Dataset[tuple[torch.Tensor, int, torch.Tensor, str]]):
             self.samples.extend((path, 0, None) for path in image_paths if path.is_file())
         else:
             for label_name, label in (("good", 0), ("bad", 1)):
-                image_paths = sorted((category_root / "test" / label_name).glob("*"))
+                image_paths = sorted((category_root / split / label_name).glob("*"))
                 for path in image_paths:
                     if not path.is_file():
                         continue
                     mask_path = (
-                        category_root / "ground_truth" / "bad" / f"{path.stem}.png"
+                        category_root / "ground_truth" / split / "bad" / f"{path.stem}.png"
                         if label == 1
                         else None
                     )

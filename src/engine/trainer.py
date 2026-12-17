@@ -14,7 +14,9 @@ from typing import Any
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, random_split
+from anomalib.models.components import KCenterGreedy
+from sklearn.metrics import precision_recall_curve
+from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from src.data.visa_dataset import VisADataset
@@ -30,8 +32,28 @@ def _seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def _fit_memory_bank(model: PatchCore, loader: DataLoader, capacity: int, seed: int) -> int:
-    """Stream Anomalib PatchCore embeddings into a bounded uniform coreset."""
+def _fit_memory_bank(
+    model: PatchCore,
+    loader: DataLoader,
+    capacity: int,
+    seed: int,
+    strategy: str = "random",
+    candidate_size: int = 4096,
+) -> tuple[int, int]:
+    """Stream embeddings into a bounded random or Anomalib KCenter coreset.
+
+    KCenter runs on a bounded CPU candidate pool, not the hundreds of thousands
+    of patches in a whole VisA category. That keeps its iterative distance work
+    feasible on a 24 GB unified-memory machine.
+    """
+    if strategy not in {"random", "kcenter"}:
+        raise ValueError("coreset_strategy must be 'random' or 'kcenter'")
+    if capacity < 1 or candidate_size < 1:
+        raise ValueError("memory bank and candidate pool sizes must be positive")
+    # K-center on a small, random candidate pool bounds its iterative O(N*K)
+    # distance cost; keep at most a quarter of that pool in the final bank.
+    reservoir_size = capacity if strategy == "random" else candidate_size
+    target_size = capacity if strategy == "random" else min(capacity, max(1, candidate_size // 4))
     generator = torch.Generator(device="cpu").manual_seed(seed)
     selected_features: torch.Tensor | None = None
     selected_keys = torch.empty((0,), dtype=torch.float32)
@@ -41,49 +63,101 @@ def _fit_memory_bank(model: PatchCore, loader: DataLoader, capacity: int, seed: 
         keys = torch.rand(features.shape[0], generator=generator)
         candidates = features if selected_features is None else torch.cat((selected_features, features), dim=0)
         candidate_keys = torch.cat((selected_keys, keys), dim=0)
-        if candidates.shape[0] > capacity:
-            selected_keys, indices = torch.topk(candidate_keys, k=capacity, sorted=False)
+        if candidates.shape[0] > reservoir_size:
+            selected_keys, indices = torch.topk(candidate_keys, k=reservoir_size, sorted=False)
             selected_features = candidates.index_select(0, indices)
         else:
             selected_features, selected_keys = candidates, candidate_keys
         seen += features.shape[0]
     if selected_features is None or selected_features.shape[0] == 0:
         raise RuntimeError("No normal feature patches were extracted")
+    if strategy == "kcenter" and selected_features.shape[0] > target_size:
+        ratio = target_size / selected_features.shape[0]
+        selected_features = KCenterGreedy(
+            embedding=selected_features,
+            sampling_ratio=ratio,
+        ).sample_coreset()
     model.set_memory_bank(selected_features)
-    return seen
+    return seen, int(selected_features.shape[0])
 
 
-def _calibrate_thresholds(
+def _threshold_stats(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, float]:
+    """Summarize binary operating-point quality for an annotated validation split."""
+    predicted = scores >= threshold
+    positive = labels == 1
+    negative = ~positive
+    tp = int(np.count_nonzero(predicted & positive))
+    fp = int(np.count_nonzero(predicted & negative))
+    fn = int(np.count_nonzero(~predicted & positive))
+    precision = tp / max(tp + fp, 1)
+    recall = tp / max(tp + fn, 1)
+    f1 = 2 * precision * recall / max(precision + recall, 1e-12)
+    return {
+        "threshold": float(threshold),
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1": float(f1),
+        "false_positive_rate": float(fp / max(int(negative.sum()), 1)),
+    }
+
+
+def _select_threshold(
+    labels: np.ndarray,
+    scores: np.ndarray,
+    strategy: str,
+    target_recall: float,
+) -> dict[str, float]:
+    """Select an operating point on validation labels, never on the test set."""
+    if not 0.0 < target_recall <= 1.0:
+        raise ValueError("target_recall must be in (0, 1]")
+    if not np.any(labels == 1) or not np.any(labels == 0):
+        raise ValueError("Threshold tuning requires both normal and anomalous validation examples")
+    if strategy == "target_recall":
+        positive_scores = np.sort(scores[labels == 1])
+        index = min(int(np.floor((1.0 - target_recall) * len(positive_scores))), len(positive_scores) - 1)
+        threshold = float(positive_scores[index])
+        return _threshold_stats(labels, scores, threshold)
+    if strategy == "f1":
+        precision, recall, thresholds = precision_recall_curve(labels, scores)
+        f1_values = 2 * precision[:-1] * recall[:-1] / np.maximum(
+            precision[:-1] + recall[:-1], 1e-12
+        )
+        best_f1 = np.max(f1_values)
+        # On ties, prefer the higher threshold to reduce false alarms.
+        best_index = np.flatnonzero(f1_values == best_f1)[-1]
+        return _threshold_stats(labels, scores, float(thresholds[best_index]))
+    raise ValueError("threshold strategy must be 'target_recall' or 'f1'")
+
+
+def _tune_thresholds(
     model: PatchCore,
     loader: DataLoader,
-    image_quantile: float,
-    pixel_quantile: float,
-) -> tuple[float, float]:
+    image_strategy: str,
+    image_target_recall: float,
+    pixel_strategy: str,
+    pixel_target_recall: float,
+) -> dict[str, dict[str, float]]:
     image_scores: list[np.ndarray] = []
-    normal_pixel_scores: list[np.ndarray] = []
-    for images, _, _, _ in tqdm(loader, desc="Calibrating on held-out normals", leave=False):
+    image_labels: list[np.ndarray] = []
+    pixel_scores: list[np.ndarray] = []
+    pixel_labels: list[np.ndarray] = []
+    for images, labels, masks, _ in tqdm(loader, desc="Tuning on validation", leave=False):
         scores, maps = model.predict(images)
         image_scores.append(scores.numpy())
-        normal_pixel_scores.append(maps.numpy().reshape(-1))
+        image_labels.append(labels.numpy())
+        pixel_scores.append(maps.numpy().reshape(-1))
+        pixel_labels.append((masks.numpy().reshape(-1) > 0.5).astype(np.uint8))
     if not image_scores:
-        raise RuntimeError("Calibration split is empty")
-    image_threshold = float(np.quantile(np.concatenate(image_scores), image_quantile))
-    pixel_threshold = float(np.quantile(np.concatenate(normal_pixel_scores), pixel_quantile))
-    return image_threshold, pixel_threshold
+        raise RuntimeError("Validation split is empty")
+    return {
+        "image": _select_threshold(
+            np.concatenate(image_labels), np.concatenate(image_scores), image_strategy, image_target_recall
+        ),
+        "pixel": _select_threshold(
+            np.concatenate(pixel_labels), np.concatenate(pixel_scores), pixel_strategy, pixel_target_recall
+        ),
+    }
 
-"""PatchCore 的“训练”与分类网络的训练不同。它不会用缺陷标签反复更新权重，而是：
-
-用 ImageNet 预训练的 backbone 提取正常训练图像的 patch 特征；
-从这些特征中建立有界 Memory Bank；
-检测时比较新图像 patch 与库中最近特征的距离，距离越大越异常。
-因此，重复多轮不会像梯度训练那样逐步优化参数；当前实现采用一次遍历建库。项目里的 epochs: 1 表示这个流程的一次特征库构建，不表示训练了一个 epoch 后选出“最佳权重”。
-
-怎么判断模型好不好？ PatchCore 没有“最佳 epoch”的选择过程。应在独立验证集上比较不同设置，例如 backbone、Memory Bank 大小、patch 采样和图像分辨率，并根据图像级及像素级指标选择配置。当前留出的正常样本用于校准阈值，不足以评估缺陷检测能力；完整评估需要带缺陷标签和掩码的验证数据。测试集应留到最终评估，不能用于调参。
-
-也就是说，checkpoint 保存的是已建好的特征库和校准阈值，不是按 epoch 挑出的最优神经网络权重。
-https://anomalib.readthedocs.io/en/stable/markdown/guides/reference/models/image/patchcore.html
-
-"""
 def _train_category(config: dict[str, Any], category: str, device_override: str | None) -> Path:
     data_config = config["data"]
     runtime = config["runtime"]
@@ -104,39 +178,36 @@ def _train_category(config: dict[str, Any], category: str, device_override: str 
     if threads > 0:
         torch.set_num_threads(threads)
 
-    dataset = VisADataset(data_config["root"], category, "train", int(data_config["image_size"]))
-    fraction = float(training.get("calibration_fraction", 0.1))
-    if not 0.0 < fraction < 0.5 or len(dataset) < 2:
-        raise ValueError("Training requires >=2 images and calibration_fraction in (0, 0.5)")
-    calibration_count = min(len(dataset) - 1, max(1, round(len(dataset) * fraction)))
-    bank_count = len(dataset) - calibration_count
-    bank_data, calibration_data = random_split(
-        dataset,
-        [bank_count, calibration_count],
-        generator=torch.Generator().manual_seed(seed),
-    )
+    # Use every official normal training image for the bank. Threshold tuning is
+    # performed on a separately stratified, labeled validation partition.
+    train_dataset = VisADataset(data_config["root"], category, "train", int(data_config["image_size"]))
+    val_dataset = VisADataset(data_config["root"], category, "val", int(data_config["image_size"]))
     workers = int(runtime.get("num_workers", 0))
     batch_size = int(training.get("batch_size", 4))
-    bank_loader = DataLoader(
-        bank_data, batch_size=batch_size, shuffle=False, num_workers=workers,
+    train_loader = DataLoader(
+        train_dataset, batch_size=batch_size, shuffle=False, num_workers=workers,
         pin_memory=False, persistent_workers=workers > 0,
     )
-    calibration_loader = DataLoader(
-        calibration_data, batch_size=batch_size, shuffle=False, num_workers=workers,
+    val_loader = DataLoader(
+        val_dataset, batch_size=batch_size, shuffle=False, num_workers=workers,
         pin_memory=False, persistent_workers=workers > 0,
     )
     model = build_model(config, device_override)
-    patch_count = _fit_memory_bank(
+    patch_count, bank_size = _fit_memory_bank(
         model,
-        bank_loader,
+        train_loader,
         int(config["model"].get("memory_bank_size", 10000)),
         seed,
+        str(config["model"].get("coreset_strategy", "random")),
+        int(config["model"].get("coreset_candidate_size", 4096)),
     )
-    image_threshold, pixel_threshold = _calibrate_thresholds(
+    threshold_metrics = _tune_thresholds(
         model,
-        calibration_loader,
-        float(training.get("image_threshold_quantile", 0.99)),
-        float(training.get("pixel_threshold_quantile", 0.995)),
+        val_loader,
+        str(training.get("image_threshold_strategy", "target_recall")),
+        float(training.get("image_target_recall", 0.95)),
+        str(training.get("pixel_threshold_strategy", "f1")),
+        float(training.get("pixel_target_recall", 0.9)),
     )
     metadata: dict[str, Any] = {
         "category": category,
@@ -145,13 +216,19 @@ def _train_category(config: dict[str, Any], category: str, device_override: str 
         "anomalib_version": version("anomalib"),
         "backbone": config["model"].get("backbone", "resnet18"),
         "layers": config["model"].get("layers", ["layer2", "layer3"]),
+        "num_neighbors": int(config["model"].get("num_neighbors", 9)),
+        "coreset_strategy": str(config["model"].get("coreset_strategy", "random")),
         "image_size": int(data_config["image_size"]),
-        "memory_bank_size": int(model.memory_bank.shape[0]),
+        "memory_bank_size": bank_size,
         "normal_patches_seen": patch_count,
-        "image_threshold": image_threshold,
-        "pixel_threshold": pixel_threshold,
-        "image_threshold_quantile": float(training.get("image_threshold_quantile", 0.99)),
-        "pixel_threshold_quantile": float(training.get("pixel_threshold_quantile", 0.995)),
+        "validation_images": len(val_dataset),
+        "image_threshold": threshold_metrics["image"]["threshold"],
+        "pixel_threshold": threshold_metrics["pixel"]["threshold"],
+        "threshold_selection": {
+            "image": threshold_metrics["image"],
+            "pixel": threshold_metrics["pixel"],
+            "validation_partition_seed": int(config.get("seed", 42)),
+        },
         "seed": seed,
     }
     destination = checkpoint_path(config, category)
@@ -166,7 +243,17 @@ def _train_category(config: dict[str, Any], category: str, device_override: str 
     metadata_path = destination.with_name("training.json")
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     print(f"[{category}] memory bank={metadata['memory_bank_size']:,}, device={model.device}")
-    print(f"[{category}] image threshold={image_threshold:.6f}, pixel threshold={pixel_threshold:.6f}")
+    print(
+        f"[{category}] validation image recall={threshold_metrics['image']['recall']:.3f} "
+        f"precision={threshold_metrics['image']['precision']:.3f}, "
+        f"threshold={threshold_metrics['image']['threshold']:.5f}"
+    )
+    print(
+        f"[{category}] validation pixel F1={threshold_metrics['pixel']['f1']:.3f} "
+        f"precision={threshold_metrics['pixel']['precision']:.3f}, "
+        f"recall={threshold_metrics['pixel']['recall']:.3f}, "
+        f"threshold={threshold_metrics['pixel']['threshold']:.5f}"
+    )
     print(f"[{category}] checkpoint: {destination}")
     return destination
 
@@ -203,6 +290,8 @@ def main() -> None:
     parser.add_argument("--img-size", type=int, help="Input width and height in pixels")
     parser.add_argument("--workers", type=int, help="DataLoader worker processes; use 0 on macOS")
     parser.add_argument("--memory-bank-size", type=int, help="Maximum retained normal patch embeddings")
+    parser.add_argument("--coreset-strategy", choices=("random", "kcenter"))
+    parser.add_argument("--coreset-candidate-size", type=int, help="Bounded candidate pool for kcenter")
     parser.add_argument("--seed", type=int, help="Random seed for calibration split and patch sampling")
     args = parser.parse_args()
     config = apply_overrides(
@@ -214,6 +303,8 @@ def main() -> None:
         image_size=args.img_size,
         epochs=args.epochs,
         memory_bank_size=args.memory_bank_size,
+        coreset_strategy=args.coreset_strategy,
+        coreset_candidate_size=args.coreset_candidate_size,
         seed=args.seed,
     )
     if config["training"].get("epochs", 1) != 1:
@@ -226,6 +317,10 @@ def main() -> None:
         parser.error("--img-size must be at least 32")
     if config["model"]["memory_bank_size"] < 1:
         parser.error("--memory-bank-size must be positive")
+    if config["model"].get("coreset_strategy", "random") not in {"random", "kcenter"}:
+        parser.error("coreset_strategy must be random or kcenter")
+    if config["model"].get("coreset_candidate_size", 4096) < 2:
+        parser.error("--coreset-candidate-size must be at least 2")
     categories = config["data"]["categories"] if args.category == "all" else [args.category]
     unknown = set(categories) - set(config["data"]["categories"])
     if unknown:
