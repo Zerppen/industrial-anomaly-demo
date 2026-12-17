@@ -1,0 +1,37 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model weights
+*.pth
+*.pt
+*.onnx
+
+# Dataset and generated artifacts (keep directory placeholders)
+datasets/**
+!datasets/.gitkeep
+outputs/**
+!outputs/.gitkeep
+checkpoints/
+runs/
+
+# Downloaded archives and caches
+*.tar
+*.tar.gz
+*.zip
+.cache/
+
+# IDE
+.idea/
+.vscode/
+
+# macOS
+.DS_Store

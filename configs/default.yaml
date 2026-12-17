@@ -1,0 +1,47 @@
+# Paths are resolved relative to the repository root.
+seed: 42
+
+runtime:
+  device: auto       # auto | mps | cpu | cuda
+  num_workers: 0     # macOS defaults to 0 for stable memory usage
+  cpu_threads: 4
+  mps_fallback_to_cpu: true
+
+data:
+  root: datasets/visa/1cls
+  categories:
+    - candle
+    - capsules
+    - cashew
+    - chewinggum
+    - fryum
+    - macaroni1
+    - macaroni2
+    - pcb1
+    - pcb2
+    - pcb3
+    - pcb4
+    - pipe_fryum
+  image_size: 256
+
+model:
+  implementation: anomalib.models.Patchcore
+  backbone: resnet18
+  pretrained: true
+  layers: [layer2, layer3]
+  num_neighbors: 1
+  memory_bank_size: 10000
+
+training:
+  batch_size: 4
+  calibration_fraction: 0.1
+  image_threshold_quantile: 0.99
+  pixel_threshold_quantile: 0.995
+
+evaluation:
+  batch_size: 4
+  max_visualizations: 24
+  pixel_metric_size: 128
+
+outputs:
+  root: outputs
