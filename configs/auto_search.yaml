@@ -1,0 +1,78 @@
+# Auto experiment pipeline: feature cache + parameter search + threshold
+# calibration + constraint-aware model selection. Paths resolve relative to the
+# repository root. This config does not replace configs/default.yaml; the
+# existing single-run trainer stays usable unchanged.
+seed: 42
+
+experiment:
+  name: visa-patchcore-auto
+  # Subset of data.categories to search over. Start with one category to smoke
+  # test the pipeline before scaling to all twelve.
+  categories:
+    - candle
+  outputs_root: artifacts/auto
+
+runtime:
+  device: auto             # auto | mps | cpu | cuda
+  num_workers: 0           # macOS defaults to 0 for stable memory usage
+  cpu_threads: 4
+  mps_fallback_to_cpu: true
+
+data:
+  root: datasets/visa/1cls
+  image_size: 256
+  categories:
+    - candle
+    - capsules
+    - cashew
+    - chewinggum
+    - fryum
+    - macaroni1
+    - macaroni2
+    - pcb1
+    - pcb2
+    - pcb3
+    - pcb4
+    - pipe_fryum
+
+# Business objective: what "best" means for this factory.
+objective:
+  # One of: image_recall | image_precision | image_f1 | image_auroc |
+  #         pixel_recall | pixel_precision | pixel_f1 | pixel_auroc
+  primary_metric: image_recall
+  target_recall: 0.99
+
+# Hard constraints. A combo that violates any of these is rejected outright; if
+# nothing satisfies all constraints the pipeline reports failure instead of
+# silently picking a "best" model.
+constraints:
+  max_fpr: 0.05
+  max_inference_latency_ms: 100
+  max_memory_bank_size_mb: 512
+
+# Parameter grid. Combos that share (backbone, image_size, layers) reuse the same
+# cached features, so only the first combo in each group pays the backbone cost.
+search:
+  backbone:
+    - wide_resnet50_2
+  layers:
+    - [layer2, layer3]
+  image_size:
+    - 256
+  coreset_sampling:        # random | kcenter
+    - random
+    - kcenter
+  coreset_sampling_ratio:  # fraction of cached train patches retained as bank
+    - 0.05
+    - 0.10
+  coreset_candidate_size: 40000   # bounded candidate pool for kcenter
+  num_neighbors:
+    - 3
+    - 9
+
+threshold:
+  strategy: maximize_recall_under_fpr_constraint   # target_recall | f1 | ...
+  target_recall: 0.99
+  max_fpr: 0.05
+
+batch_size: 4
