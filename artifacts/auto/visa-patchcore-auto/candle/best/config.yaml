@@ -66,6 +66,18 @@ search:
     image_size:
     - 256
     - 384
+  - name: refine
+    coreset_sampling:
+    - kcenter
+    memory_bank_size:
+    - 10000
+    - 25000
+    - 50000
+    num_neighbors:
+    - 3
+    - 5
+    - 9
+    - 15
   backbone:
   - wide_resnet50_2
   layers:

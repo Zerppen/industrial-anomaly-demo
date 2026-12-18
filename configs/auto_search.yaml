@@ -86,6 +86,10 @@ search:
       backbone: [wide_resnet50_2, resnet50, resnet34]
       layers: [[layer2, layer3], [layer3], [layer2, layer3, layer4]]
       image_size: [256, 384]
+    - name: refine           # R4: re-tune bank + k on the winning features (R1/R2 used weak feats)
+      coreset_sampling: [kcenter]
+      memory_bank_size: [10000, 25000, 50000]
+      num_neighbors: [3, 5, 9, 15]
 
   # Full-grid fallback (used when search.rounds is absent, or --round grid):
   backbone: [wide_resnet50_2]
