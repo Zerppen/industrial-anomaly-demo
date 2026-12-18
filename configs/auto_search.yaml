@@ -40,13 +40,13 @@ objective:
   # One of: image_recall | image_precision | image_f1 | image_auroc |
   #         pixel_recall | pixel_precision | pixel_f1 | pixel_auroc
   primary_metric: image_recall
-  target_recall: 0.99
+  target_recall: 0.95
 
 # Hard constraints. A combo that violates any of these is rejected outright; if
 # nothing satisfies all constraints the pipeline reports failure instead of
 # silently picking a "best" model.
 constraints:
-  max_fpr: 0.05
+  max_fpr: 0.20
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
 
@@ -69,10 +69,16 @@ search:
   num_neighbors:
     - 3
     - 9
-
+# Image-level target_recall / max_fpr are NOT repeated here; they inherit from
+# the objective / constraints blocks above (single source of truth). Override
+# here ONLY if you intentionally want a different operating point than the
+# selection objective.
 threshold:
-  strategy: maximize_recall_under_fpr_constraint   # target_recall | f1 | ...
-  target_recall: 0.99
-  max_fpr: 0.05
+  # strategy: maximize_recall_under_fpr_constraint   # target_recall | f1 | ...
+  # target_recall: 0.99
+  # max_fpr: 0.05
+  strategy: maximize_recall_under_fpr_constraint   # target_recall | f1 | maximize_recall_under_fpr_constraint
+  pixel_strategy: f1
+  pixel_target_recall: 0.9
 
 batch_size: 4

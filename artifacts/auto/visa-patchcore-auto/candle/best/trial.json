@@ -1,0 +1,85 @@
+{
+  "trial": {
+    "backbone": "wide_resnet50_2",
+    "layers": [
+      "layer2",
+      "layer3"
+    ],
+    "image_size": 256,
+    "pretrained": true,
+    "coreset_sampling": "random",
+    "coreset_sampling_ratio": 0.05,
+    "num_neighbors": 9,
+    "coreset_candidate_size": 40000
+  },
+  "feature_key": "81e7056b7e59",
+  "bank_key": "1280f9ceeeb1",
+  "scoring_key": "bbe74049c351",
+  "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/1280f9ceeeb1.pt",
+  "bank_size": 46080,
+  "total_train_patches": 921600,
+  "memory_bank_size_mb": 283.116,
+  "inference_latency_ms": 51.186,
+  "image": {
+    "threshold": 28.74832534790039,
+    "roc_auc": 0.9425000000000001,
+    "average_precision": 0.9413491714235421,
+    "precision": 0.8333333333333334,
+    "recall": 1.0,
+    "f1": 0.9090909090909091,
+    "false_positive_rate": 0.2,
+    "confusion_matrix": [
+      [
+        16,
+        4
+      ],
+      [
+        0,
+        20
+      ]
+    ]
+  },
+  "pixel": {
+    "threshold": 35.683834075927734,
+    "roc_auc": 0.9945708530618228,
+    "average_precision": 0.3301526267412855,
+    "precision": 0.3455328310010764,
+    "recall": 0.4791044776119403,
+    "f1": 0.4015009380863039,
+    "false_positive_rate": 0.0009286838045487177,
+    "confusion_matrix": [
+      [
+        654082,
+        608
+      ],
+      [
+        349,
+        321
+      ]
+    ]
+  },
+  "image_threshold": {
+    "threshold": 28.74832534790039,
+    "precision": 0.8333333333333334,
+    "recall": 1.0,
+    "f1": 0.9090909090909091,
+    "true_positive": 20,
+    "false_positive": 4,
+    "false_negative": 0,
+    "true_negative": 16,
+    "false_positive_rate": 0.2,
+    "feasible": true
+  },
+  "pixel_threshold": {
+    "threshold": 35.683834075927734,
+    "precision": 0.3455328310010764,
+    "recall": 0.4791044776119403,
+    "f1": 0.4015009380863039,
+    "true_positive": 321,
+    "false_positive": 608,
+    "false_negative": 349,
+    "true_negative": 654082,
+    "false_positive_rate": 0.0009286838045487177,
+    "feasible": true
+  }
+}

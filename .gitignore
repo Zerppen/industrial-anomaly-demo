@@ -3,6 +3,8 @@
 venv/
 env/
 
+artifacts/auto/visa-patchcore-auto/*/best/test_heatmaps
+
 # Python cache
 __pycache__/
 *.py[cod]

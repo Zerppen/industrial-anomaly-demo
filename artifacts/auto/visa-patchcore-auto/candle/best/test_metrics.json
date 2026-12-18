@@ -1,0 +1,65 @@
+{
+  "image": {
+    "threshold": 28.74832534790039,
+    "roc_auc": 0.95234375,
+    "average_precision": 0.9522467707436122,
+    "precision": 0.8809523809523809,
+    "recall": 0.925,
+    "f1": 0.9024390243902439,
+    "false_positive_rate": 0.125,
+    "confusion_matrix": [
+      [
+        70,
+        10
+      ],
+      [
+        6,
+        74
+      ]
+    ]
+  },
+  "pixel": {
+    "threshold": 35.683834075927734,
+    "roc_auc": 0.9902784847061246,
+    "average_precision": 0.1994629525132793,
+    "precision": 0.26869636289333876,
+    "recall": 0.34862142099681864,
+    "f1": 0.3034848834525733,
+    "false_positive_rate": 0.0013672474889863803,
+    "confusion_matrix": [
+      [
+        2614089,
+        3579
+      ],
+      [
+        2457,
+        1315
+      ]
+    ]
+  },
+  "image_threshold": 28.74832534790039,
+  "pixel_threshold": 35.683834075927734,
+  "test_images": 160,
+  "anomalous_images": 80,
+  "pixel_metric_size": [
+    128,
+    128
+  ],
+  "category": "candle",
+  "model": "anomalib.models.Patchcore",
+  "checkpoint": "artifacts/auto/visa-patchcore-auto/candle/best/patchcore.pt",
+  "selection": {
+    "objective": {
+      "primary_metric": "image_recall",
+      "target_recall": 0.95
+    },
+    "constraints": {
+      "max_fpr": 0.2,
+      "max_inference_latency_ms": 100,
+      "max_memory_bank_size_mb": 512
+    },
+    "rank": 1,
+    "feasible_count": 6
+  },
+  "visualizations_saved": 24
+}

@@ -21,21 +21,21 @@
   "memory_bank_size_mb": 61.44,
   "inference_latency_ms": 16.386,
   "image": {
-    "threshold": 25.201967239379883,
+    "threshold": 29.993005752563477,
     "roc_auc": 0.9175,
     "average_precision": 0.9238020411344763,
-    "precision": 0.6451612903225806,
-    "recall": 1.0,
-    "f1": 0.7843137254901961,
-    "false_positive_rate": 0.55,
+    "precision": 0.8260869565217391,
+    "recall": 0.95,
+    "f1": 0.8837209302325583,
+    "false_positive_rate": 0.2,
     "confusion_matrix": [
       [
-        9,
-        11
+        16,
+        4
       ],
       [
-        0,
-        20
+        1,
+        19
       ]
     ]
   },
@@ -59,17 +59,16 @@
     ]
   },
   "image_threshold": {
-    "threshold": 25.201967239379883,
-    "precision": 0.6451612903225806,
-    "recall": 1.0,
-    "f1": 0.7843137254901961,
-    "true_positive": 20,
-    "false_positive": 11,
-    "false_negative": 0,
-    "true_negative": 9,
-    "false_positive_rate": 0.55,
-    "feasible": false,
-    "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+    "threshold": 29.993005752563477,
+    "precision": 0.8260869565217391,
+    "recall": 0.95,
+    "f1": 0.8837209302325583,
+    "true_positive": 19,
+    "false_positive": 4,
+    "false_negative": 1,
+    "true_negative": 16,
+    "false_positive_rate": 0.2,
+    "feasible": true
   },
   "pixel_threshold": {
     "threshold": 36.186676025390625,

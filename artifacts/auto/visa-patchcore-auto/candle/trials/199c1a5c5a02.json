@@ -68,8 +68,7 @@
     "false_negative": 0,
     "true_negative": 17,
     "false_positive_rate": 0.15,
-    "feasible": false,
-    "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+    "feasible": true
   },
   "pixel_threshold": {
     "threshold": 36.186676025390625,

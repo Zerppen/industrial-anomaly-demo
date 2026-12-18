@@ -31,6 +31,18 @@ from src.features import feature_cache
 from src.memory_bank import kcenter_greedy, random_sampler
 from src.experiments import evaluator, metrics, model_selector, searcher, threshold_optimizer
 
+
+def _yaml_safe(obj):
+    """Recursively convert pathlib.Path to str so yaml.safe_dump can serialize."""
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, dict):
+        return {k: _yaml_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_yaml_safe(v) for v in obj]
+    return obj
+
+
 def load_auto_config(path: str | Path) -> dict:
     config_path = Path(path)
     if not config_path.is_absolute():
@@ -107,6 +119,12 @@ def run_category(config: dict, category: str, device_override: str | None = None
     batch_size = int(config.get("batch_size", eval_cfg.get("batch_size", 4)))
     workers = int(runtime.get("num_workers", 0))
     pixel_metric_size = int(eval_cfg.get("pixel_metric_size", 128))
+    eff_target_recall = threshold_cfg.get("target_recall", objective.get("target_recall"))
+    eff_max_fpr = threshold_cfg.get("max_fpr", constraints.get("max_fpr"))
+    print(f"[{category}] objective={objective['primary_metric']} "
+          f"(target_recall={objective.get('target_recall')}), "
+          f"image-threshold strategy={threshold_cfg.get('strategy')} "
+          f"target_recall={eff_target_recall} max_fpr={eff_max_fpr}")
 
     outputs_root = Path(config.get("outputs", {}).get("root", "outputs"))
     if not outputs_root.is_absolute():
@@ -244,7 +262,7 @@ def run_category(config: dict, category: str, device_override: str | None = None
     }
     torch.save(winner_model.checkpoint_state(metadata), best_dir / "patchcore.pt")
     with (best_dir / "config.yaml").open("w", encoding="utf-8") as handle:
-        yaml.safe_dump(config, handle, sort_keys=False)
+        yaml.safe_dump(_yaml_safe(config), handle, sort_keys=False)
     (best_dir / "trial.json").write_text(json.dumps(winner, indent=2, default=str), encoding="utf-8")
 
     print(f"[{category}] BEST: recall={winner['image']['recall']:.3f} "
@@ -258,6 +276,10 @@ def run_category(config: dict, category: str, device_override: str | None = None
 def run_category_with_fallback(config: dict, category: str, device_override: str | None = None) -> dict:
     try:
         return run_category(config, category, device_override)
+    except model_selector.NoFeasibleModelError:
+        # Not a device failure: the category ran to completion but no combo met
+        # the constraints. Re-raise so main() reports it once (no CPU re-run).
+        raise
     except RuntimeError as error:
         configured = device_override or config["runtime"].get("device", "auto")
         mps_requested = configured == "mps" or (
