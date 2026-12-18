@@ -43,3 +43,12 @@ def test_cache_key_is_stable_and_distinct() -> None:
     key_c = feature_cache.cache_key(feature_cache._params("candle", "resnet18", 256, ["layer2", "layer3"], "train"))
     assert key_a == key_b
     assert key_a != key_c
+
+
+def test_cache_key_includes_pretrained_flag() -> None:
+    # pretrained=False must not reuse ImageNet-pretrained embeddings.
+    trained = feature_cache.cache_key(feature_cache._params(
+        "candle", "wide_resnet50_2", 256, ["layer2", "layer3"], "train", pretrained=True))
+    scratch = feature_cache.cache_key(feature_cache._params(
+        "candle", "wide_resnet50_2", 256, ["layer2", "layer3"], "train", pretrained=False))
+    assert trained != scratch

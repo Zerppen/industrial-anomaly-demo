@@ -121,6 +121,31 @@ def _configure_runtime(runtime: dict) -> None:
         pass
 
 
+def prefetch_backbone_weights(
+    trials: list,
+    runtime: dict,
+    device_override: str | None = None,
+) -> None:
+    """Warm the torch/timm/HF hub cache for every unique backbone in ``trials``.
+
+    Feature cache stores extracted patch embeddings, not ImageNet weight files.
+    Prefetching weights is the right production step before an offline or long
+    search: fail fast if weights are missing, and avoid mid-run downloads.
+    """
+    seen: set[tuple] = set()
+    for trial in trials:
+        key = (str(trial["backbone"]), tuple(trial["layers"]), bool(trial["pretrained"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        backbone, layers, pretrained = key
+        print(f"Prefetching backbone weights: {backbone} layers={list(layers)} "
+              f"pretrained={pretrained}")
+        model = searcher.build_trial_model(trial, runtime, device_override)
+        del model
+        gc.collect()
+
+
 def _category_artifacts(config: dict, category: str) -> Path:
     return (Path(config["experiment"]["outputs_root"])
             / config["experiment"]["name"] / category)
@@ -174,6 +199,7 @@ def run_category(config: dict, category: str, device_override: str | None = None
     print(f"[{category}] {len(trials)} trial(s) across "
           f"{len(searcher.group_by_feature(trials))} feature group(s) "
           f"(report={report_name})")
+    prefetch_backbone_weights(trials, runtime, device_override)
 
     results: list[dict] = []
     for fkey, group in searcher.group_by_feature(trials).items():
@@ -186,7 +212,8 @@ def run_category(config: dict, category: str, device_override: str | None = None
         val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=workers,
                                 pin_memory=False, persistent_workers=workers > 0)
         cache_dir = feature_cache.cache_dir(
-            outputs_root, category, first["backbone"], image_size, first["layers"], "train")
+            outputs_root, category, first["backbone"], image_size, first["layers"], "train",
+            pretrained=bool(first["pretrained"]))
         train_fp = feature_cache.paths_fingerprint(_sample_paths(train_ds))
         if not feature_cache.is_valid(cache_dir, train_fp):
             print(f"[{category}] extracting train features ({fkey}) -> {cache_dir}")
@@ -213,6 +240,7 @@ def run_category(config: dict, category: str, device_override: str | None = None
                     bank = random_sampler.build_random_bank(arrays, capacity, seed)
                 torch.save({"bank": bank, "meta": searcher.trial_to_json(trial),
                             "total_patches": total_patches, "capacity": capacity,
+                            "actual_bank_size": int(bank.shape[0]),
                             "feature_fingerprint": train_fp}, bank_path)
 
             model = searcher.build_trial_model(trial, runtime, device_override)
@@ -323,10 +351,13 @@ def run_category(config: dict, category: str, device_override: str | None = None
 
     print(f"[{category}] BEST: recall={winner['image']['recall']:.3f} "
           f"precision={winner['image']['precision']:.3f} fpr={winner['image']['false_positive_rate']:.3f} "
+          f"auroc={winner['image']['roc_auc']:.3f} pixel_auroc={winner['pixel']['roc_auc']:.3f} "
           f"latency={winner['inference_latency_ms']:.1f}ms bank={winner['bank_size']:,}")
-    print(f"[{category}]   trial={winner_trial['coreset_sampling']} "
-          f"ratio={winner_trial['coreset_sampling_ratio']} k={winner_trial['num_neighbors']}")
+    print(f"[{category}]   trial={winner_trial['backbone']} layers={winner_trial['layers']} "
+          f"size={winner_trial['image_size']} {winner_trial['coreset_sampling']} "
+          f"bank={winner_trial.get('memory_bank_size')} k={winner_trial['num_neighbors']}")
     print(f"[{category}]   artifacts: {artifacts_root}")
+    print(f"[{category}]   next: python scripts/evaluate.py --model {best_dir}")
     return report
 
 def run_category_with_fallback(config: dict, category: str, device_override: str | None = None,

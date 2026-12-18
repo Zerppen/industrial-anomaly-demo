@@ -1,13 +1,18 @@
 """Persist PatchCore patch embeddings so parameter search skips backbone re-runs.
 
-A cache entry is keyed by (category, backbone, image_size, layers, split). Each
-entry stores the full patch stream as a list of ``.npy`` shards plus a
-``manifest.json`` that records shape, dtype, the parameter set, and a fingerprint
-of the input sample paths. If the dataset contents change the fingerprint
-mismatches and the cache is treated as stale so features are re-extracted.
+A cache entry is keyed by (category, backbone, image_size, layers, pretrained,
+split). Each entry stores the full patch stream as a list of ``.npy`` shards
+plus a ``manifest.json`` that records shape, dtype, the parameter set, and a
+fingerprint of the input sample paths. If the dataset contents change the
+fingerprint mismatches and the cache is treated as stale so features are
+re-extracted.
 
 The shards are read back as memory-mapped arrays, so downstream coreset sampling
 streams the features instead of materializing the whole set in RAM.
+
+Note: this caches *extracted patch embeddings*, not ImageNet backbone weight
+files. Backbone weights stay in the torch/timm/HF hub cache; warm them with a
+prefetch step before offline runs.
 """
 
 from __future__ import annotations
@@ -38,12 +43,14 @@ def _params(
     image_size: int,
     layers: tuple[str, ...] | list[str],
     split: str,
+    pretrained: bool = True,
 ) -> dict[str, Any]:
     return {
         "category": category,
         "backbone": backbone,
         "image_size": int(image_size),
         "layers": list(layers),
+        "pretrained": bool(pretrained),
         "split": split,
     }
 
@@ -58,8 +65,9 @@ def cache_dir(
     image_size: int,
     layers: tuple[str, ...] | list[str],
     split: str,
+    pretrained: bool = True,
 ) -> Path:
-    params = _params(category, backbone, image_size, layers, split)
+    params = _params(category, backbone, image_size, layers, split, pretrained)
     return feature_cache_root(outputs_root) / category / cache_key(params)
 
 def paths_fingerprint(image_paths: list[str]) -> str:

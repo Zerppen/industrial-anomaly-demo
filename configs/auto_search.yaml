@@ -46,10 +46,12 @@ data:
 # target_recall (0.99) + constraints.max_fpr are the HARD floor, enforced by the
 # threshold strategy + constraint gate. primary_metric RANKS the candidates that
 # clear that floor; image_auroc picks the best-generalizing model, and the
-# selector also tie-breaks on pixel AUROC so image gains don't hurt pixel.
-# NOTE: max_fpr=0.01 needs 0 false positives among 20 validation normals, which
-# requires perfect separation (AUROC 1.0); no R3 trial achieved that (best 0.985),
-# so 0.10 (2 FP / 20) is the tightest value that keeps strong candidates feasible.
+# selector also tie-breaks on lower image FPR then pixel AUROC so image gains
+# don't hurt localization and boundary-FPR models lose to ones with headroom.
+# NOTE: max_fpr=0.01 needs 0 FP among 20 val normals (needs near-perfect AUROC).
+# On 20 val normals FPR steps are 0.05; current candle R3 best operating points
+# need 2 FP (fpr=0.10) to hit recall>=0.99. Ranking still prefers lower FPR
+# after the primary metric so headroom wins on ties.
 objective:
   # One of: image_recall | image_precision | image_f1 | image_auroc |
   #         pixel_recall | pixel_precision | pixel_f1 | pixel_auroc
@@ -59,7 +61,7 @@ objective:
 # Hard constraints. A combo violating any is rejected; if nothing satisfies all,
 # the pipeline reports failure instead of silently picking a "best" model.
 constraints:
-  max_fpr: 0.10                       # tightest resolvable on 20 val normals (2 FP)
+  max_fpr: 0.10                       # 2 FP / 20 val normals; tightest currently feasible
   min_pixel_auroc: 0.95               # lock the pixel AUROC target
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
@@ -69,12 +71,14 @@ constraints:
 # re-extracts once per (backbone, layers, image_size) and caches it permanently.
 # Memory is bounded because banks use ABSOLUTE sizes (memory_bank_size), not a
 # ratio, so they stay predictable when image_size grows to 384.
+# KCenter candidate pools auto-grow to max(configured, 4 * memory_bank_size) so
+# absolute bank sizes stay reachable (do not rely on candidate//4 alone).
 search:
   rounds:
     - name: bank             # R1: best memory-bank construction; features already cached
       coreset_sampling: [random, kcenter]
       memory_bank_size: [10000, 25000, 50000]
-      coreset_candidate_size: 100000   # kcenter bank <= candidate//4 = 25000
+      coreset_candidate_size: 200000   # >= 4*50000; also auto-grown if undersized
       num_neighbors: 9
     - name: operating_point  # R2: neighbors; bank + features pinned to R1 winner
       num_neighbors: [3, 5, 9, 15]

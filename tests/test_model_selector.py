@@ -104,3 +104,13 @@ def test_rejected_are_sorted_for_best_available_seed() -> None:
     assert not feasible
     assert len(rejected) == 2
     assert rejected[0]["image"]["recall"] == 0.90
+
+
+def test_equal_primary_prefers_lower_image_fpr() -> None:
+    # Candle test gap: val FPR at the constraint boundary did not generalize.
+    # When primary metrics tie, prefer the candidate with FPR headroom.
+    auroc_obj = {"primary_metric": "image_auroc", "target_recall": 0.95}
+    at_limit = _result(recall=1.0, fpr=0.10, auc=0.98, precision=0.85, pixel_auc=0.99)
+    with_headroom = _result(recall=1.0, fpr=0.05, auc=0.98, precision=0.85, pixel_auc=0.99)
+    winner = select([at_limit, with_headroom], auroc_obj, CON_LOOSE)
+    assert winner["image"]["false_positive_rate"] == 0.05

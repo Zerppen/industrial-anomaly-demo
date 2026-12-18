@@ -98,10 +98,23 @@ def feature_key(trial: Trial) -> str:
     })
 
 def bank_key(trial: Trial, seed: int) -> str:
+    from src.memory_bank.kcenter_greedy import effective_candidate_size
+
+    configured_candidate = int(trial["coreset_candidate_size"])
+    # For absolute-size kcenter banks, key on the effective pool (auto-grown to
+    # 4x capacity) so two configs that resolve to the same construction share a
+    # bank artifact instead of rebuilding identical coresets.
+    if (
+        trial.get("coreset_sampling") == "kcenter"
+        and trial.get("memory_bank_size") is not None
+    ):
+        candidate = effective_candidate_size(int(trial["memory_bank_size"]), configured_candidate)
+    else:
+        candidate = configured_candidate
     spec: dict[str, Any] = {
         "feature": feature_key(trial),
         "coreset_sampling": trial["coreset_sampling"],
-        "coreset_candidate_size": int(trial["coreset_candidate_size"]),
+        "coreset_candidate_size": candidate,
         "seed": int(seed),
     }
     if trial.get("memory_bank_size") is not None:

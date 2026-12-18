@@ -22,7 +22,7 @@ def test_no_feasible_model_is_not_retried_on_cpu(monkeypatch) -> None:
     auto_train = _load_auto_train()
     calls: list = []
 
-    def fake_run(config, category, device):
+    def fake_run(config, category, device, **kwargs):
         calls.append(device)
         raise NoFeasibleModelError("no feasible model for this category")
 
@@ -37,11 +37,34 @@ def test_no_feasible_model_is_not_retried_on_cpu(monkeypatch) -> None:
     # Without the fix this would be ["mps", "cpu"] (a wasteful second full run).
     assert calls == ["mps"], f"expected a single run, got {calls}"
 
+
+def test_prefetch_backbone_weights_builds_each_unique_backbone_once(monkeypatch) -> None:
+    auto_train = _load_auto_train()
+    built: list[tuple] = []
+
+    def fake_build(trial, runtime, device_override=None):
+        built.append((trial["backbone"], tuple(trial["layers"]), trial["pretrained"]))
+        return object()
+
+    monkeypatch.setattr(auto_train.searcher, "build_trial_model", fake_build)
+    trials = [
+        {"backbone": "wide_resnet50_2", "layers": ("layer2", "layer3"), "pretrained": True,
+         "num_neighbors": 9},
+        {"backbone": "wide_resnet50_2", "layers": ("layer2", "layer3"), "pretrained": True,
+         "num_neighbors": 5},
+        {"backbone": "resnet34", "layers": ("layer3",), "pretrained": True, "num_neighbors": 5},
+    ]
+    auto_train.prefetch_backbone_weights(trials, {"device": "cpu"})
+    assert built == [
+        ("wide_resnet50_2", ("layer2", "layer3"), True),
+        ("resnet34", ("layer3",), True),
+    ]
+
 def test_genuine_runtime_error_still_falls_back_to_cpu(monkeypatch) -> None:
     auto_train = _load_auto_train()
     calls: list = []
 
-    def fake_run(config, category, device):
+    def fake_run(config, category, device, **kwargs):
         calls.append(device)
         if device != "cpu":
             raise RuntimeError("mps: operator missing")

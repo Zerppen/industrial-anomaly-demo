@@ -50,8 +50,12 @@ def _fit_memory_bank(
         raise ValueError("coreset_strategy must be 'random' or 'kcenter'")
     if capacity < 1 or candidate_size < 1:
         raise ValueError("memory bank and candidate pool sizes must be positive")
-    # K-center on a small, random candidate pool bounds its iterative O(N*K)
+    # K-center on a bounded random candidate pool bounds its iterative O(N*K)
     # distance cost; keep at most a quarter of that pool in the final bank.
+    # Grow the pool when needed so absolute ``capacity`` stays reachable.
+    if strategy == "kcenter":
+        from src.memory_bank.kcenter_greedy import effective_candidate_size
+        candidate_size = effective_candidate_size(capacity, candidate_size)
     reservoir_size = capacity if strategy == "random" else candidate_size
     target_size = capacity if strategy == "random" else min(capacity, max(1, candidate_size // 4))
     generator = torch.Generator(device="cpu").manual_seed(seed)

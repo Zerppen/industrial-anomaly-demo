@@ -55,13 +55,17 @@ def _section_of(primary_metric: str) -> str:
 
 
 def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, ...]:
-    """Sort key, all higher-is-better: (primary, own AUROC, own precision,
-    other-section AUROC, other-section precision).
+    """Sort key, all higher-is-better: (primary, -image FPR, own AUROC, own
+    precision, other-section AUROC, other-section precision).
 
     The own-section AUROC/precision tie-breakers fix the saturation problem: under
     an FPR-constrained recall target the primary metric (e.g. image_recall) is
     often 1.0 across every feasible trial, so without a tie-breaker a stable
     sort keeps whichever was listed first -- potentially a worse model.
+
+    Lower image FPR is preferred immediately after the primary metric so models
+    that sit exactly on the FPR constraint lose to ones with headroom when the
+    primary scores are equal (small val sets overfit thresholds at the boundary).
 
     The other-section tie-breakers add cross-section quality: when ranking by an
     image metric, prefer the candidate whose pixel AUROC is also higher, so the
@@ -77,8 +81,10 @@ def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, ...
     def _prec(sec: str) -> float:
         return float(result.get(sec, {}).get("precision", 0.0))
 
+    image_fpr = float(result.get("image", {}).get("false_positive_rate", 1.0))
     return (
         metric_value(result, primary_metric),
+        -image_fpr,
         _auc(section), _prec(section),
         _auc(other), _prec(other),
     )
