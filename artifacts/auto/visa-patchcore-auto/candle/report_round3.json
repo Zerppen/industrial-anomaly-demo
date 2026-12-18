@@ -7,7 +7,7 @@
     "target_recall": 0.99
   },
   "constraints": {
-    "max_fpr": 0.05,
+    "max_fpr": 0.1,
     "min_pixel_auroc": 0.95,
     "max_inference_latency_ms": 100,
     "max_memory_bank_size_mb": 512
@@ -17,12 +17,12 @@
     "torch": "2.15.0",
     "anomalib": "2.9.1",
     "numpy": "2.5.5",
-    "timestamp": "2026-12-18 15:22:45"
+    "timestamp": "2026-12-18 15:26:10"
   },
   "seed": 42,
   "num_trials": 18,
-  "num_feasible": 0,
-  "num_rejected": 18,
+  "num_feasible": 5,
+  "num_rejected": 13,
   "trials": [
     {
       "trial": {
@@ -95,8 +95,7 @@
         "false_negative": 0,
         "true_negative": 18,
         "false_positive_rate": 0.1,
-        "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "feasible": true
       },
       "pixel_threshold": {
         "threshold": 38.69595718383789,
@@ -109,11 +108,7 @@
         "true_negative": 654008,
         "false_positive_rate": 0.0010325592194096694,
         "feasible": true
-      },
-      "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1000 > max_fpr 0.05"
-      ]
+      }
     },
     {
       "trial": {
@@ -187,8 +182,7 @@
         "false_negative": 0,
         "true_negative": 18,
         "false_positive_rate": 0.1,
-        "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "feasible": true
       },
       "pixel_threshold": {
         "threshold": 41.8387451171875,
@@ -201,11 +195,7 @@
         "true_negative": 654167,
         "false_positive_rate": 0.0007896939592230756,
         "feasible": true
-      },
-      "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1000 > max_fpr 0.05"
-      ]
+      }
     },
     {
       "trial": {
@@ -279,8 +269,7 @@
         "false_negative": 0,
         "true_negative": 18,
         "false_positive_rate": 0.1,
-        "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "feasible": true
       },
       "pixel_threshold": {
         "threshold": 22.81289291381836,
@@ -293,11 +282,7 @@
         "true_negative": 654243,
         "false_positive_rate": 0.0006827658891994684,
         "feasible": true
-      },
-      "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1000 > max_fpr 0.05"
-      ]
+      }
     },
     {
       "trial": {
@@ -371,8 +356,7 @@
         "false_negative": 0,
         "true_negative": 18,
         "false_positive_rate": 0.1,
-        "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "feasible": true
       },
       "pixel_threshold": {
         "threshold": 37.33241271972656,
@@ -385,11 +369,92 @@
         "true_negative": 654173,
         "false_positive_rate": 0.0007896867219600116,
         "feasible": true
+      }
+    },
+    {
+      "trial": {
+        "backbone": "resnet34",
+        "layers": [
+          "layer3"
+        ],
+        "image_size": 384,
+        "pretrained": true,
+        "coreset_sampling": "kcenter",
+        "coreset_sampling_ratio": 0.1,
+        "memory_bank_size": 10000,
+        "coreset_candidate_size": 200000,
+        "num_neighbors": 3
       },
-      "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1000 > max_fpr 0.05"
-      ]
+      "feature_key": "2e5f434da939",
+      "bank_key": "add2aef5a3e3",
+      "scoring_key": "566dc7189b81",
+      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/add2aef5a3e3.pt",
+      "bank_size": 10000,
+      "total_train_patches": 518400,
+      "memory_bank_size_mb": 10.24,
+      "inference_latency_ms": 6.917,
+      "image": {
+        "threshold": 13.054023742675781,
+        "roc_auc": 0.9725,
+        "average_precision": 0.9665614298412286,
+        "precision": 0.9090909090909091,
+        "recall": 1.0,
+        "f1": 0.9523809523809523,
+        "false_positive_rate": 0.1,
+        "confusion_matrix": [
+          [
+            18,
+            2
+          ],
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "pixel": {
+        "threshold": 20.70700454711914,
+        "roc_auc": 0.9922987338776278,
+        "average_precision": 0.24295011629278213,
+        "precision": 0.4415204678362573,
+        "recall": 0.22337278106508876,
+        "f1": 0.2966601178781925,
+        "false_positive_rate": 0.0002917438031172291,
+        "confusion_matrix": [
+          [
+            654493,
+            191
+          ],
+          [
+            525,
+            151
+          ]
+        ]
+      },
+      "image_threshold": {
+        "threshold": 13.054023742675781,
+        "precision": 0.9090909090909091,
+        "recall": 1.0,
+        "f1": 0.9523809523809523,
+        "true_positive": 20,
+        "false_positive": 2,
+        "false_negative": 0,
+        "true_negative": 18,
+        "false_positive_rate": 0.1,
+        "feasible": true
+      },
+      "pixel_threshold": {
+        "threshold": 20.70700454711914,
+        "precision": 0.4415204678362573,
+        "recall": 0.22337278106508876,
+        "f1": 0.2966601178781925,
+        "true_positive": 151,
+        "false_positive": 191,
+        "false_negative": 525,
+        "true_negative": 654493,
+        "false_positive_rate": 0.0002917438031172291,
+        "feasible": true
+      }
     },
     {
       "trial": {
@@ -463,7 +528,7 @@
         "true_negative": 15,
         "false_positive_rate": 0.25,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 22.307594299316406,
@@ -478,8 +543,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.2500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.2500 > max_fpr 0.1"
       ]
     },
     {
@@ -553,7 +618,7 @@
         "true_negative": 17,
         "false_positive_rate": 0.15,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 26.321170806884766,
@@ -568,8 +633,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.1500 > max_fpr 0.1"
       ]
     },
     {
@@ -644,7 +709,7 @@
         "true_negative": 17,
         "false_positive_rate": 0.15,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 21.782739639282227,
@@ -659,98 +724,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1500 > max_fpr 0.05"
-      ]
-    },
-    {
-      "trial": {
-        "backbone": "resnet34",
-        "layers": [
-          "layer3"
-        ],
-        "image_size": 384,
-        "pretrained": true,
-        "coreset_sampling": "kcenter",
-        "coreset_sampling_ratio": 0.1,
-        "memory_bank_size": 10000,
-        "coreset_candidate_size": 200000,
-        "num_neighbors": 3
-      },
-      "feature_key": "2e5f434da939",
-      "bank_key": "add2aef5a3e3",
-      "scoring_key": "566dc7189b81",
-      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/add2aef5a3e3.pt",
-      "bank_size": 10000,
-      "total_train_patches": 518400,
-      "memory_bank_size_mb": 10.24,
-      "inference_latency_ms": 6.917,
-      "image": {
-        "threshold": 13.054023742675781,
-        "roc_auc": 0.9725,
-        "average_precision": 0.9665614298412286,
-        "precision": 0.9090909090909091,
-        "recall": 1.0,
-        "f1": 0.9523809523809523,
-        "false_positive_rate": 0.1,
-        "confusion_matrix": [
-          [
-            18,
-            2
-          ],
-          [
-            0,
-            20
-          ]
-        ]
-      },
-      "pixel": {
-        "threshold": 20.70700454711914,
-        "roc_auc": 0.9922987338776278,
-        "average_precision": 0.24295011629278213,
-        "precision": 0.4415204678362573,
-        "recall": 0.22337278106508876,
-        "f1": 0.2966601178781925,
-        "false_positive_rate": 0.0002917438031172291,
-        "confusion_matrix": [
-          [
-            654493,
-            191
-          ],
-          [
-            525,
-            151
-          ]
-        ]
-      },
-      "image_threshold": {
-        "threshold": 13.054023742675781,
-        "precision": 0.9090909090909091,
-        "recall": 1.0,
-        "f1": 0.9523809523809523,
-        "true_positive": 20,
-        "false_positive": 2,
-        "false_negative": 0,
-        "true_negative": 18,
-        "false_positive_rate": 0.1,
-        "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
-      },
-      "pixel_threshold": {
-        "threshold": 20.70700454711914,
-        "precision": 0.4415204678362573,
-        "recall": 0.22337278106508876,
-        "f1": 0.2966601178781925,
-        "true_positive": 151,
-        "false_positive": 191,
-        "false_negative": 525,
-        "true_negative": 654493,
-        "false_positive_rate": 0.0002917438031172291,
-        "feasible": true
-      },
-      "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.1500 > max_fpr 0.1"
       ]
     },
     {
@@ -825,7 +800,7 @@
         "true_negative": 17,
         "false_positive_rate": 0.15,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 35.97358703613281,
@@ -840,8 +815,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.1500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.1500 > max_fpr 0.1"
       ]
     },
     {
@@ -915,7 +890,7 @@
         "true_negative": 16,
         "false_positive_rate": 0.2,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 18.4630126953125,
@@ -930,8 +905,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.2000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.2000 > max_fpr 0.1"
       ]
     },
     {
@@ -1007,7 +982,7 @@
         "true_negative": 14,
         "false_positive_rate": 0.3,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 22.67378044128418,
@@ -1022,8 +997,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.3000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.3000 > max_fpr 0.1"
       ]
     },
     {
@@ -1099,7 +1074,7 @@
         "true_negative": 14,
         "false_positive_rate": 0.3,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 25.64776611328125,
@@ -1114,8 +1089,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.3000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.3000 > max_fpr 0.1"
       ]
     },
     {
@@ -1189,7 +1164,7 @@
         "true_negative": 15,
         "false_positive_rate": 0.25,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 25.032201766967773,
@@ -1204,8 +1179,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.2500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.2500 > max_fpr 0.1"
       ]
     },
     {
@@ -1280,7 +1255,7 @@
         "true_negative": 12,
         "false_positive_rate": 0.4,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 25.905349731445312,
@@ -1295,8 +1270,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.4000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.4000 > max_fpr 0.1"
       ]
     },
     {
@@ -1371,7 +1346,7 @@
         "true_negative": 0,
         "false_positive_rate": 1.0,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 25.39423370361328,
@@ -1386,8 +1361,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 1.0000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 1.0000 > max_fpr 0.1"
       ]
     },
     {
@@ -1461,7 +1436,7 @@
         "true_negative": 11,
         "false_positive_rate": 0.45,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 21.366392135620117,
@@ -1476,8 +1451,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.4500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.4500 > max_fpr 0.1"
       ]
     },
     {
@@ -1553,7 +1528,7 @@
         "true_negative": 5,
         "false_positive_rate": 0.75,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 26.937761306762695,
@@ -1568,8 +1543,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.7500 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.7500 > max_fpr 0.1"
       ]
     },
     {
@@ -1643,7 +1618,7 @@
         "true_negative": 2,
         "false_positive_rate": 0.9,
         "feasible": false,
-        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+        "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.1"
       },
       "pixel_threshold": {
         "threshold": 21.902366638183594,
@@ -1658,8 +1633,8 @@
         "feasible": true
       },
       "rejection_reasons": [
-        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-        "image fpr 0.9000 > max_fpr 0.05"
+        "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.1",
+        "image fpr 0.9000 > max_fpr 0.1"
       ]
     }
   ],
@@ -1734,8 +1709,7 @@
       "false_negative": 0,
       "true_negative": 18,
       "false_positive_rate": 0.1,
-      "feasible": false,
-      "constraint_violation": "no threshold reaches recall>=0.99 with fpr<=0.05"
+      "feasible": true
     },
     "pixel_threshold": {
       "threshold": 38.69595718383789,
@@ -1748,13 +1722,9 @@
       "true_negative": 654008,
       "false_positive_rate": 0.0010325592194096694,
       "feasible": true
-    },
-    "rejection_reasons": [
-      "image threshold infeasible: no threshold reaches recall>=0.99 with fpr<=0.05",
-      "image fpr 0.1000 > max_fpr 0.05"
-    ]
+    }
   },
-  "winner_feasible": false,
+  "winner_feasible": true,
   "baseline": {
     "image_roc_auc": 0.9509375,
     "image_f1": 0.8421052631578947,

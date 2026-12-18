@@ -3,29 +3,28 @@
     "backbone": "wide_resnet50_2",
     "layers": [
       "layer2",
-      "layer3",
-      "layer4"
+      "layer3"
     ],
     "image_size": 384,
     "pretrained": true,
     "coreset_sampling": "kcenter",
     "coreset_sampling_ratio": 0.1,
     "memory_bank_size": 10000,
-    "coreset_candidate_size": 100000,
-    "num_neighbors": 5
+    "coreset_candidate_size": 200000,
+    "num_neighbors": 3
   },
-  "feature_key": "869e00273f84",
-  "bank_key": "c9fde43b3021",
-  "scoring_key": "7fd027289ebb",
-  "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/c9fde43b3021.pt",
+  "feature_key": "86d7a5fbb565",
+  "bank_key": "d4d865a0403c",
+  "scoring_key": "dfb90ba771fb",
+  "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/d4d865a0403c.pt",
   "bank_size": 10000,
   "total_train_patches": 2073600,
-  "memory_bank_size_mb": 143.36,
-  "inference_latency_ms": 56.251,
+  "memory_bank_size_mb": 61.44,
+  "inference_latency_ms": 33.177,
   "image": {
-    "threshold": 34.862083435058594,
-    "roc_auc": 0.985,
-    "average_precision": 0.984604012258811,
+    "threshold": 32.688995361328125,
+    "roc_auc": 0.9875,
+    "average_precision": 0.9880610617452723,
     "precision": 0.9090909090909091,
     "recall": 1.0,
     "f1": 0.9523809523809523,
@@ -42,26 +41,26 @@
     ]
   },
   "pixel": {
-    "threshold": 41.75804901123047,
-    "roc_auc": 0.9962750853666282,
-    "average_precision": 0.3753333083628752,
-    "precision": 0.36285097192224625,
-    "recall": 0.4970414201183432,
-    "f1": 0.41947565543071164,
-    "false_positive_rate": 0.0009011981352835871,
+    "threshold": 38.69595718383789,
+    "roc_auc": 0.996824648118778,
+    "average_precision": 0.3668093726193805,
+    "precision": 0.3610586011342155,
+    "recall": 0.5650887573964497,
+    "f1": 0.44059976931949246,
+    "false_positive_rate": 0.0010325592194096694,
     "confusion_matrix": [
       [
-        654094,
-        590
+        654008,
+        676
       ],
       [
-        340,
-        336
+        294,
+        382
       ]
     ]
   },
   "image_threshold": {
-    "threshold": 34.862083435058594,
+    "threshold": 32.688995361328125,
     "precision": 0.9090909090909091,
     "recall": 1.0,
     "f1": 0.9523809523809523,
@@ -73,15 +72,15 @@
     "feasible": true
   },
   "pixel_threshold": {
-    "threshold": 41.75804901123047,
-    "precision": 0.36285097192224625,
-    "recall": 0.4970414201183432,
-    "f1": 0.41947565543071164,
-    "true_positive": 336,
-    "false_positive": 590,
-    "false_negative": 340,
-    "true_negative": 654094,
-    "false_positive_rate": 0.0009011981352835871,
+    "threshold": 38.69595718383789,
+    "precision": 0.3610586011342155,
+    "recall": 0.5650887573964497,
+    "f1": 0.44059976931949246,
+    "true_positive": 382,
+    "false_positive": 676,
+    "false_negative": 294,
+    "true_negative": 654008,
+    "false_positive_rate": 0.0010325592194096694,
     "feasible": true
   }
 }

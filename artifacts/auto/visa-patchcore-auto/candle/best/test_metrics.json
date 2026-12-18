@@ -1,44 +1,44 @@
 {
   "image": {
-    "threshold": 34.862083435058594,
-    "roc_auc": 0.9609375,
-    "average_precision": 0.9611525301150379,
-    "precision": 0.8837209302325582,
-    "recall": 0.95,
-    "f1": 0.9156626506024096,
-    "false_positive_rate": 0.125,
+    "threshold": 32.688995361328125,
+    "roc_auc": 0.9509375,
+    "average_precision": 0.9525369446567207,
+    "precision": 0.8902439024390244,
+    "recall": 0.9125,
+    "f1": 0.9012345679012346,
+    "false_positive_rate": 0.1125,
     "confusion_matrix": [
       [
-        70,
-        10
+        71,
+        9
       ],
       [
-        4,
-        76
+        7,
+        73
       ]
     ]
   },
   "pixel": {
-    "threshold": 41.75804901123047,
-    "roc_auc": 0.9931383818707424,
-    "average_precision": 0.266881346591384,
-    "precision": 0.3308550185873606,
-    "recall": 0.353361566966649,
-    "f1": 0.34173812875975934,
-    "false_positive_rate": 0.0010314547867524531,
+    "threshold": 38.69595718383789,
+    "roc_auc": 0.9940102459617767,
+    "average_precision": 0.28664941940587446,
+    "precision": 0.336806342015855,
+    "recall": 0.39359449444150346,
+    "f1": 0.3629927987306237,
+    "false_positive_rate": 0.001118555413189327,
     "confusion_matrix": [
       [
-        2614962,
-        2700
+        2614734,
+        2928
       ],
       [
-        2443,
-        1335
+        2291,
+        1487
       ]
     ]
   },
-  "image_threshold": 34.862083435058594,
-  "pixel_threshold": 41.75804901123047,
+  "image_threshold": 32.688995361328125,
+  "pixel_threshold": 38.69595718383789,
   "test_images": 160,
   "anomalous_images": 80,
   "pixel_metric_size": [
@@ -60,7 +60,7 @@
       "max_memory_bank_size_mb": 512
     },
     "rank": 1,
-    "feasible_count": 2
+    "feasible_count": 5
   },
   "visualizations_saved": 24
 }

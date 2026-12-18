@@ -43,7 +43,7 @@ search:
     - 10000
     - 25000
     - 50000
-    coreset_candidate_size: 100000
+    coreset_candidate_size: 200000
     num_neighbors: 9
   - name: operating_point
     num_neighbors:
