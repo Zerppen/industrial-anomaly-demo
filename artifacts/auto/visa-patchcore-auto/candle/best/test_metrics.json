@@ -50,16 +50,17 @@
   "checkpoint": "artifacts/auto/visa-patchcore-auto/candle/best/patchcore.pt",
   "selection": {
     "objective": {
-      "primary_metric": "image_recall",
-      "target_recall": 0.95
+      "primary_metric": "image_auroc",
+      "target_recall": 0.99
     },
     "constraints": {
-      "max_fpr": 0.2,
+      "max_fpr": 0.1,
+      "min_pixel_auroc": 0.95,
       "max_inference_latency_ms": 100,
       "max_memory_bank_size_mb": 512
     },
     "rank": 1,
-    "feasible_count": 14
+    "feasible_count": 2
   },
   "visualizations_saved": 24
 }

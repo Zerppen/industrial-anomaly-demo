@@ -260,26 +260,40 @@ def run_category(config: dict, category: str, device_override: str | None = None
             gc.collect()
 
     feasible, rejected = model_selector.rank(results, objective, constraints)
+    # Intermediate rounds must keep the search moving even when no candidate is
+    # feasible yet (e.g. R1/R2 use the weakest default feature, so tight
+    # constraints can reject every combo). Pick the best-available -- possibly
+    # infeasible -- seed so a later round with stronger features can still run
+    # and possibly satisfy the constraints. Only the FINAL round (write_best)
+    # is allowed to fail hard if nothing ends up feasible.
+    pool = feasible if feasible else rejected
+    round_winner = pool[0] if pool else None
     report = {
         "category": category, "experiment": config["experiment"]["name"],
         "report_file": report_name,
         "objective": objective, "constraints": constraints,
         "environment": environment(), "seed": seed,
         "num_trials": len(results), "num_feasible": len(feasible), "num_rejected": len(rejected),
-        "trials": feasible + rejected, "winner": feasible[0] if feasible else None,
+        "trials": feasible + rejected, "winner": round_winner,
+        "winner_feasible": bool(feasible),
         "baseline": _load_baseline(category),
     }
     (artifacts_root / report_name).write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
 
     if not feasible:
-        raise model_selector.NoFeasibleModelError(
-            f"[{category}] no feasible model among {len(results)} trials; "
-            f"see {artifacts_root / report_name}"
-        )
+        if write_best:
+            raise model_selector.NoFeasibleModelError(
+                f"[{category}] no feasible model among {len(results)} trials; "
+                f"see {artifacts_root / report_name}"
+            )
+        print(f"[{category}] WARNING: {report_name} has 0 feasible model under the "
+              f"current constraints; using the best-available (infeasible) trial "
+              f"as the seed for the next round.")
+        return report
     if not write_best:
         return report
 
-    winner = feasible[0]
+    winner = round_winner
     winner_trial = winner["trial"]
     best_dir = artifacts_root / "best"
     best_dir.mkdir(parents=True, exist_ok=True)

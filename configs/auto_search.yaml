@@ -36,17 +36,31 @@ data:
     - pipe_fryum
 
 # Business objective: what "best" means for this factory.
+# target_recall / constraints.max_fpr are the HARD floor (enforced by the
+# threshold strategy + the constraint gate). primary_metric decides how to RANK
+# the candidates that already clear that floor. image_auroc is used here so the
+# best-generalizing model wins even when recall is saturated at 1.0 across all
+# feasible candidates (which is common on small validation sets).
+# Business targets: Image Recall >= 0.99, Image FPR <= 0.01 (aspirational),
+# Pixel AUROC >= 0.95.
+# target_recall (0.99) + constraints.max_fpr are the HARD floor, enforced by the
+# threshold strategy + constraint gate. primary_metric RANKS the candidates that
+# clear that floor; image_auroc picks the best-generalizing model, and the
+# selector also tie-breaks on pixel AUROC so image gains don't hurt pixel.
+# NOTE: max_fpr=0.01 needs 0 false positives among 20 validation normals, which
+# requires perfect separation (AUROC 1.0); no R3 trial achieved that (best 0.985),
+# so 0.10 (2 FP / 20) is the tightest value that keeps strong candidates feasible.
 objective:
   # One of: image_recall | image_precision | image_f1 | image_auroc |
   #         pixel_recall | pixel_precision | pixel_f1 | pixel_auroc
-  primary_metric: image_recall
-  target_recall: 0.95
+  primary_metric: image_auroc
+  target_recall: 0.99
 
-# Hard constraints. A combo that violates any of these is rejected outright; if
-# nothing satisfies all constraints the pipeline reports failure instead of
-# silently picking a "best" model.
+# Hard constraints. A combo violating any is rejected; if nothing satisfies all,
+# the pipeline reports failure instead of silently picking a "best" model.
 constraints:
-  max_fpr: 0.20
+  max_fpr: 0.10                       # tightest resolvable on 20 val normals (2 FP)
+  min_pixel_auroc: 0.95               # lock the pixel AUROC target
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
 

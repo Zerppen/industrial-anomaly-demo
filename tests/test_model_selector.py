@@ -3,11 +3,11 @@ import pytest
 from src.experiments.model_selector import NoFeasibleModelError, rank, select
 
 def _result(recall=0.99, fpr=0.02, latency=50.0, mb=10.0, feasible=True,
-            auc=0.95, precision=0.9):
+            auc=0.95, precision=0.9, pixel_auc=0.88):
     return {
         "image": {"recall": recall, "precision": precision, "f1": 0.94,
                   "roc_auc": auc, "false_positive_rate": fpr},
-        "pixel": {"recall": 0.8, "precision": 0.7, "f1": 0.74, "roc_auc": 0.88},
+        "pixel": {"recall": 0.8, "precision": 0.7, "f1": 0.74, "roc_auc": pixel_auc},
         "image_threshold": {"feasible": feasible, "threshold": 0.5},
         "inference_latency_ms": latency,
         "memory_bank_size_mb": mb,
@@ -63,3 +63,44 @@ def test_primary_metric_still_dominates_tie_breakers() -> None:
     lower_recall = _result(recall=0.95, fpr=0.05, auc=0.99)
     winner = select([lower_recall, higher_recall], OBJ, CON_LOOSE)
     assert winner["image"]["recall"] == 1.0
+
+
+def test_primary_metric_image_auroc_ranks_by_auroc() -> None:
+    # Direction B: among feasible candidates (both clear the recall/fpr floor),
+    # ranking by image_auroc picks the higher-AUROC model even when its recall
+    # is lower, because recall is already guaranteed as a hard constraint.
+    auroc_obj = {"primary_metric": "image_auroc", "target_recall": 0.95}
+    high_auc = _result(recall=0.96, fpr=0.10, auc=0.98, precision=0.85)
+    low_auc = _result(recall=1.0, fpr=0.10, auc=0.94, precision=0.85)
+    winner = select([low_auc, high_auc], auroc_obj, CON_LOOSE)
+    assert winner["image"]["roc_auc"] == 0.98
+
+
+def test_min_pixel_auroc_constraint_rejects_weak_pixel_model() -> None:
+    con = {**CON_LOOSE, "min_pixel_auroc": 0.95}
+    with pytest.raises(NoFeasibleModelError):
+        select([_result(pixel_auc=0.80)], OBJ, con)
+    # A model clearing the pixel floor is still selectable.
+    winner = select([_result(pixel_auc=0.96)], OBJ, con)
+    assert winner["pixel"]["roc_auc"] == 0.96
+
+
+def test_cross_section_tie_break_prefers_higher_pixel_auroc() -> None:
+    # When all image metrics tie, the model with stronger pixel detection wins.
+    auroc_obj = {"primary_metric": "image_auroc", "target_recall": 0.95}
+    low_pix = _result(recall=0.96, fpr=0.10, auc=0.95, precision=0.85, pixel_auc=0.90)
+    high_pix = _result(recall=0.96, fpr=0.10, auc=0.95, precision=0.85, pixel_auc=0.99)
+    winner = select([low_pix, high_pix], auroc_obj, CON_LOOSE)
+    assert winner["pixel"]["roc_auc"] == 0.99
+
+
+def test_rejected_are_sorted_for_best_available_seed() -> None:
+    # Both infeasible (fpr over the tight limit). The staged pipeline needs a
+    # deterministic best-available seed for the next round: rejected[0] must be
+    # the highest-ranked candidate by the primary metric.
+    better = _result(recall=0.90, fpr=0.5, auc=0.95)
+    worse = _result(recall=0.70, fpr=0.5, auc=0.80)
+    feasible, rejected = rank([worse, better], OBJ, CON)
+    assert not feasible
+    assert len(rejected) == 2
+    assert rejected[0]["image"]["recall"] == 0.90

@@ -44,27 +44,44 @@ def check_constraints(result: dict[str, Any], constraints: dict[str, Any]) -> li
     bank_mb = result.get("memory_bank_size_mb", 0.0)
     if max_mb is not None and bank_mb > max_mb:
         reasons.append(f"memory bank {bank_mb:.1f}MB > limit {max_mb}MB")
+    min_pixel_auroc = constraints.get("min_pixel_auroc")
+    pixel_auc = result.get("pixel", {}).get("roc_auc")
+    if min_pixel_auroc is not None and (pixel_auc is None or pixel_auc < min_pixel_auroc - 1e-12):
+        reasons.append(f"pixel auroc {pixel_auc} < min_pixel_auroc {min_pixel_auroc}")
     return reasons
 
 def _section_of(primary_metric: str) -> str:
     return "pixel" if primary_metric.startswith("pixel") else "image"
 
 
-def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, float, float]:
-    """Sort key: (primary, AUROC, precision), all higher-is-better.
+def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, ...]:
+    """Sort key, all higher-is-better: (primary, own AUROC, own precision,
+    other-section AUROC, other-section precision).
 
-    AUROC and precision are tie-breakers. They matter because under an
-    FPR-constrained recall target the primary metric (e.g. image_recall) is
-    often saturated at 1.0 across every feasible trial; without a tie-breaker
-    the stable sort would keep whichever trial was listed first, which can be a
-    worse-generalizing model.
+    The own-section AUROC/precision tie-breakers fix the saturation problem: under
+    an FPR-constrained recall target the primary metric (e.g. image_recall) is
+    often 1.0 across every feasible trial, so without a tie-breaker a stable
+    sort keeps whichever was listed first -- potentially a worse model.
+
+    The other-section tie-breakers add cross-section quality: when ranking by an
+    image metric, prefer the candidate whose pixel AUROC is also higher, so the
+    image-optimal choice does not silently sacrifice pixel-level detection.
     """
     section = _section_of(primary_metric)
-    primary = metric_value(result, primary_metric)
-    auc = result[section].get("roc_auc")
-    auc = 0.0 if auc is None else float(auc)
-    precision = float(result[section].get("precision", 0.0))
-    return (primary, auc, precision)
+    other = "pixel" if section == "image" else "image"
+
+    def _auc(sec: str) -> float:
+        value = result.get(sec, {}).get("roc_auc")
+        return 0.0 if value is None else float(value)
+
+    def _prec(sec: str) -> float:
+        return float(result.get(sec, {}).get("precision", 0.0))
+
+    return (
+        metric_value(result, primary_metric),
+        _auc(section), _prec(section),
+        _auc(other), _prec(other),
+    )
 
 
 def rank(results: list[dict[str, Any]], objective: dict[str, Any],
@@ -77,7 +94,9 @@ def rank(results: list[dict[str, Any]], objective: dict[str, Any],
             rejected.append({**result, "rejection_reasons": reasons})
         else:
             feasible.append(result)
-    feasible.sort(key=lambda r: ranking_key(r, objective["primary_metric"]), reverse=True)
+    key = lambda r: ranking_key(r, objective["primary_metric"])
+    feasible.sort(key=key, reverse=True)
+    rejected.sort(key=key, reverse=True)
     return feasible, rejected
 
 def select(results: list[dict[str, Any]], objective: dict[str, Any],
