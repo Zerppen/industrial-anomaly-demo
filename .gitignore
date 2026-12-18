@@ -4,6 +4,8 @@ venv/
 env/
 
 artifacts/auto/visa-patchcore-auto/*/best/test_heatmaps
+artifacts/auto/visa-patchcore-auto/*/scores
+artifacts/auto/visa-patchcore-auto/*/trials
 
 # Python cache
 __pycache__/
