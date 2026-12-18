@@ -9,7 +9,8 @@
 - 使用 VisA 官方 `1cls.csv` 划分：训练只读取正常样本；再从官方 test 按类别标签分层抽取一部分为 validation，剩余样本作为本项目最终 test。
 - 直接使用 Anomalib 的 `Patchcore` / `PatchcoreModel` 执行特征提取、patch embedding、最近邻异常分数和 anomaly map 生成。
 - 训练期逐批收集 Anomalib 的正常 patch embeddings；支持有界随机 reservoir 和 Anomalib `KCenterGreedy` 两种 Memory Bank 采样策略。
-- 使用带标签 validation split 选择图像/像素阈值，最终 test 不参与阈值选择。
+- 提供自动实验流水线（`scripts/auto_train.py`）：特征缓存 → 分阶段参数搜索 → 阈值校准 → 约束门控排序 → 导出可复现 best 产物。
+- 使用带标签 validation split 选择图像/像素阈值与超参，最终 test 不参与选择；auto 路径用 `scripts/evaluate.py` 对 held-out test 只评一次。
 - 输出图像级 ROC-AUC、Average Precision、Precision/Recall/F1 及混淆矩阵；输出像素级定位 ROC-AUC、Average Precision、Precision/Recall/F1 及混淆矩阵。
 - 将输入图、异常分数热力图和叠加图保存为 PNG，并写出 JSON 指标文件。
 - `device` 是实际模型计算设备：Apple Silicon 默认优先 MPS，显式 `--device cpu` 时在 CPU 上做特征提取和 PatchCore 最近邻计算；MPS 失败时可按类别回退 CPU。
@@ -80,7 +81,76 @@ PatchCore 是无梯度的正常特征建库算法，没有反向传播或优化�
 
 训练使用所有官方 train 正常图片建立 Memory Bank，不再从训练集拿正常图校准。图像阈值默认按 validation 上 `image_target_recall=0.95` 选取：在满足目标召回率的阈值中选较高者，以减少误报；像素阈值默认最大化 validation F1。可分别把 `image_threshold_strategy` / `pixel_threshold_strategy` 设为 `f1` 或 `target_recall`。阈值选择统计会保存到训练 metadata 中。validation 参与阈值和超参数选择，不得再作为最终结果报告；最终指标只在留出的 test 子集计算。
 
+## 自动搜索流水线（auto_train）
+
+单次 `trainer` 适合固定超参复现；需要在 Memory Bank、近邻数、backbone/层/分辨率上做约束感知选型时，使用自动流水线。配置见 [configs/auto_search.yaml](configs/auto_search.yaml)，**不替代** `configs/default.yaml`。
+
+```bash
+# 预览分轮试验数（不跑模型）
+python scripts/auto_train.py --config configs/auto_search.yaml --category candle --dry-run
+
+# 分阶段搜索（推荐）：R1→R4 串联，最终一轮写出 best
+python scripts/auto_train.py --config configs/auto_search.yaml --category candle --round all
+
+# 只跑某一轮（需已有上一轮 report_roundN.json）
+python scripts/auto_train.py --config configs/auto_search.yaml --category candle --round 4
+
+# 无 search.rounds 时，或显式 --round grid：跑完整笛卡尔积后备网格
+python scripts/auto_train.py --config configs/auto_search.yaml --category candle --round grid
+```
+
+支持 `--config`、`--category`（逗号分隔）、`--device`、`--data`、`--dry-run`、`--round 1|2|3|4|all|grid`。
+
+### 流水线做了什么
+
+1. **Backbone 权重预热**：对本轮唯一 `(backbone, layers, pretrained)` 各实例化一次，把 ImageNet 权重暖到 timm/HF hub 本地缓存；缺网或缺权重时尽早失败。
+2. **特征缓存（patch embeddings）**：按 `(category, backbone, image_size, layers, pretrained, split)` 落盘到 `outputs/feature_cache/`；同一特征组只抽一次 train 特征。这与权重缓存是两回事：权重在 hub 缓存，embeddings 在项目 `feature_cache`。
+3. **Memory Bank**：从缓存特征流式建库（`random` reservoir 或 `kcenter`）。银行大小优先用绝对 `memory_bank_size`（跨 256/384 可预期）。KCenter 候选池会自动扩到 `max(configured, 4 × capacity)`，避免「要了 50k 实际只得到 25k」的静默截断。
+4. **Validation 打分缓存**：每个 `(bank, num_neighbors)` 组合的 val 分数缓存到 `artifacts/.../scores/`，改阈值策略可离线重算。
+5. **阈值**：图像默认 `maximize_recall_under_fpr_constraint`（`target_recall` + `max_fpr` 来自 objective/constraints）；像素默认 `f1`。达不到约束的组合标记 `feasible=false`。
+6. **约束门控排序**：硬过滤 `max_fpr`、`min_pixel_auroc`、延迟、bank 体积；在可行集上按 `primary_metric`（默认 `image_auroc`）排序，并依次偏好更低 image FPR、更高本侧 AUROC/precision、更高另一侧 AUROC。中间轮若全不可行，会用「当前最优但不可行」的 trial 作为下一轮种子；**最终轮**若仍无可行解则报错退出，不会静默交差。
+
+### 分阶段搜索（默认 `search.rounds`）
+
+| 轮次 | 名称 | 扫什么 | 说明 |
+|---|---|---|---|
+| R1 | bank | `coreset_sampling` × `memory_bank_size` | 默认特征上选建库策略 |
+| R2 | operating_point | `num_neighbors` | 固定 R1 赢家的 bank |
+| R3 | features | `backbone` × `layers` × `image_size` | 打破 AUROC 上限；每组特征只抽一次 |
+| R4 | refine | `memory_bank_size` × `num_neighbors` | 在 R3 赢家特征上重调 bank/k（R1/R2 是在弱特征上定的） |
+
+业务目标与门控写在配置的 `objective` / `constraints`（例如 image recall≥0.99、pixel AUROC≥0.95、`max_fpr`、延迟与 bank MB 上限）。`max_fpr` 受 val 正常样本量离散影响（VisA candle 约 20 张正常 val 时步进 0.05）；过紧会导致「无可行模型」。
+
+### 产物布局
+
+```text
+artifacts/auto/<experiment>/<category>/
+├── report_round1.json … report_round4.json   # 每轮试验、可行/拒绝原因、赢家
+├── banks/*.pt                               # Memory Bank 工件
+├── scores/<scoring_key>/                    # val 分数与延迟缓存
+├── trials/*.json
+└── best/
+    ├── patchcore.pt                         # memory_bank + metadata
+    ├── config.yaml                          # 当时完整 auto 配置快照
+    ├── trial.json                           # 赢家 validation 指标与阈值
+    └── test_metrics.json                    # 由 evaluate.py 写出（见下）
+```
+
+特征缓存默认在 `outputs/feature_cache/<category>/`（与 `outputs` 根目录配置一致）。
+
+### Held-out 测试（只评一次）
+
+```bash
+python scripts/evaluate.py --model artifacts/auto/visa-patchcore-auto/candle/best
+# 需覆盖已有 test 报告时才加 --force
+python scripts/evaluate.py --model artifacts/auto/visa-patchcore-auto/candle/best --force
+```
+
+test 不参与搜索与阈值；重复评估默认拒绝，避免「刷」held-out 数字。小 validation 上贴着 FPR 边界选出的阈值，在 test 上常见召回/FPR 落差；继续拧同一搜索空间里的 bank/k 往往收益有限，更有效的是更大/独立的 validation 或换模型族。
+
 ## 测试与可视化
+
+### 单次训练路径
 
 ```bash
 python -m src.engine.evaluator --category candle --device mps --batch-size 4 --workers 0
@@ -97,7 +167,11 @@ outputs/evaluations/<category>/
 └── heatmaps/*.png
 ```
 
-`metrics.json` 分别记录图像级和像素级 ROC-AUC、Average Precision、Precision、Recall、F1、所用阈值及 `[TN, FP; FN, TP]` 混淆矩阵。像素级指标默认在 `128 × 128` 网格上计算，以减小内存需求；模型热力图仍按输入图像尺寸输出。`evaluation.max_visualizations` 控制每类最多导出的可视化数，`pixel_metric_size` 可调整像素指标分辨率。
+### Auto 路径
+
+见上一节 `scripts/evaluate.py`；指标写入 `artifacts/auto/.../best/test_metrics.json`，并可选导出混淆矩阵与热力图。
+
+`metrics.json` / `test_metrics.json` 分别记录图像级和像素级 ROC-AUC、Average Precision、Precision、Recall、F1、所用阈值及 `[TN, FP; FN, TP]` 混淆矩阵。像素级指标默认在 `128 × 128` 网格上计算，以减小内存需求；模型热力图仍按输入图像尺寸输出。`evaluation.max_visualizations` 控制每类最多导出的可视化数，`pixel_metric_size` 可调整像素指标分辨率。
 
 > 阈值只用 validation 的标签选择，不使用最终 test 标签调阈值。由于 validation 是从官方 test 派生，剩余 test 仅是本项目的 held-out 子集，不应宣称为完整官方 split 指标。不同类别之间的分数尺度不应直接比较。
 
@@ -106,17 +180,18 @@ outputs/evaluations/<category>/
 - 默认 `device: auto` 会优先选择可用的 MPS；`num_workers: 0`、`batch_size: 4` 和 `image_size: 256` 是稳妥起点。
 - 默认 Memory Bank 上限为 10,000 个 patch；特征逐 batch 流过 Anomalib 模型，Memory Bank 位于所选计算设备。若系统内存紧张，可减少 `memory_bank_size`、`batch_size` 或 `image_size`。
 - Anomalib PatchCore 对最近邻搜索分块，计算发生在所选 `device` 上。MPS 使用统一内存，因此应从小 batch 开始。层 `layer2`/`layer3` 的 patch 数随图像分辨率增长，256×256 是默认质量/资源折中。
-- 默认 `coreset_strategy=kcenter --coreset-candidate-size 40000`：先对全部 patch 做有界随机候选抽样，再调用 Anomalib `KCenterGreedy` 选候选池的约 1/4 作为 bank，以限制迭代耗时。与随机 reservoir 对比时使用同一 bank 大小和 validation split，例如 `--coreset-strategy random`；当前 candle 对照中，等大小 KCenter bank 的 validation image precision/F1 为 0.864/0.905，随机 bank 为 0.792/0.864；pixel F1 为 0.387 vs 0.367。结果仅说明本次 validation 上 KCenter 稍好，不代表所有类别都更优。KCenter 不是对全部 patches 做的精确全局 coreset。
+- 默认 `coreset_strategy=kcenter`：先对全部 patch 做有界随机候选抽样，再调用 Anomalib `KCenterGreedy` 选候选池约 1/4 作为 bank。单次 trainer 默认 `coreset-candidate-size=40000`；auto 路径会对候选池做 `max(configured, 4 × memory_bank_size)` 扩容，保证绝对 bank 大小可达。KCenter 不是对全部 patches 的精确全局 coreset。与随机 reservoir 对比时请固定 bank 大小和 validation split。
+- auto 流水线在 M5 Pro 上建议 `batch_size: 8`（OOM 再降到 4）、`num_workers: 0`；R3 会按特征组多次抽特征，R4 的大 bank kcenter 可能较慢，属预期。特征与 score 缓存可跨轮复用，中断后可从 `--round N` 续跑。
 - 若 MPS 算子或内存分配失败，训练和评估会按当前类别重试 CPU（`runtime.mps_fallback_to_cpu: true`）。也可通过 `--device cpu` 显式使用 CPU。不要在同一进程里并行启动多个全量类别任务。
 - 在 24 GB 机器上首次完整处理 VisA 仍需考虑归档、解压数据、预训练权重、操作系统及其他应用占用；避免同时运行多个训练/评估进程。
 
-## 测试
+## 单元测试
 
 ```bash
 pytest -q
 ```
 
-测试覆盖 VisA 图像/掩码加载和官方多值掩码的二值化转换。完整基准训练和测试需先下载数据；建议先运行 `--category candle` 做端到端检查。
+测试覆盖 VisA 加载、feature cache、Memory Bank 采样、分轮搜索、阈值策略、约束排序与 auto_train 回退行为等。完整基准训练和测试需先下载数据；建议先对 `candle` 跑 `--round all` 再 `scripts/evaluate.py` 做端到端检查。
 
 ## 许可与第三方依赖
 
