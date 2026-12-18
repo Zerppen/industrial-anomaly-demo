@@ -1,11 +1,11 @@
 {
   "image": {
-    "threshold": 28.74832534790039,
-    "roc_auc": 0.95234375,
-    "average_precision": 0.9522467707436122,
-    "precision": 0.8809523809523809,
-    "recall": 0.925,
-    "f1": 0.9024390243902439,
+    "threshold": 34.862083435058594,
+    "roc_auc": 0.9609375,
+    "average_precision": 0.9611525301150379,
+    "precision": 0.8837209302325582,
+    "recall": 0.95,
+    "f1": 0.9156626506024096,
     "false_positive_rate": 0.125,
     "confusion_matrix": [
       [
@@ -13,32 +13,32 @@
         10
       ],
       [
-        6,
-        74
+        4,
+        76
       ]
     ]
   },
   "pixel": {
-    "threshold": 35.683834075927734,
-    "roc_auc": 0.9902784847061246,
-    "average_precision": 0.1994629525132793,
-    "precision": 0.26869636289333876,
-    "recall": 0.34862142099681864,
-    "f1": 0.3034848834525733,
-    "false_positive_rate": 0.0013672474889863803,
+    "threshold": 41.75804901123047,
+    "roc_auc": 0.9931383818707424,
+    "average_precision": 0.266881346591384,
+    "precision": 0.3308550185873606,
+    "recall": 0.353361566966649,
+    "f1": 0.34173812875975934,
+    "false_positive_rate": 0.0010314547867524531,
     "confusion_matrix": [
       [
-        2614089,
-        3579
+        2614962,
+        2700
       ],
       [
-        2457,
-        1315
+        2443,
+        1335
       ]
     ]
   },
-  "image_threshold": 28.74832534790039,
-  "pixel_threshold": 35.683834075927734,
+  "image_threshold": 34.862083435058594,
+  "pixel_threshold": 41.75804901123047,
   "test_images": 160,
   "anomalous_images": 80,
   "pixel_metric_size": [
@@ -59,7 +59,7 @@
       "max_memory_bank_size_mb": 512
     },
     "rank": 1,
-    "feasible_count": 6
+    "feasible_count": 14
   },
   "visualizations_saved": 24
 }

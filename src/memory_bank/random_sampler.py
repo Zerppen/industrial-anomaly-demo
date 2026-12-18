@@ -23,7 +23,7 @@ def build_random_bank(
     selected: torch.Tensor | None = None
     selected_keys: torch.Tensor | None = None
     for array in arrays:
-        features = torch.from_numpy(np.asarray(array, dtype=np.float32))
+        features = torch.from_numpy(np.ascontiguousarray(array, dtype=np.float32))
         if features.ndim != 2 or features.shape[0] == 0:
             continue
         keys = torch.rand(features.shape[0], generator=generator)

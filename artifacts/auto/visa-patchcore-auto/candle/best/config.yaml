@@ -33,6 +33,38 @@ constraints:
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
 search:
+  rounds:
+  - name: bank
+    coreset_sampling:
+    - random
+    - kcenter
+    memory_bank_size:
+    - 10000
+    - 25000
+    - 50000
+    coreset_candidate_size: 100000
+    num_neighbors: 9
+  - name: operating_point
+    num_neighbors:
+    - 3
+    - 5
+    - 9
+    - 15
+  - name: features
+    backbone:
+    - wide_resnet50_2
+    - resnet50
+    - resnet34
+    layers:
+    - - layer2
+      - layer3
+    - - layer3
+    - - layer2
+      - layer3
+      - layer4
+    image_size:
+    - 256
+    - 384
   backbone:
   - wide_resnet50_2
   layers:
@@ -54,4 +86,4 @@ threshold:
   strategy: maximize_recall_under_fpr_constraint
   pixel_strategy: f1
   pixel_target_recall: 0.9
-batch_size: 4
+batch_size: 8

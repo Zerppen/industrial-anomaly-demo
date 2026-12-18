@@ -109,8 +109,43 @@ def _calibrate(scores: dict, threshold_cfg: dict, objective: dict,
     pixel_point.setdefault("feasible", True)
     return image_point, pixel_point
 
-def run_category(config: dict, category: str, device_override: str | None = None) -> dict:
+
+def _configure_runtime(runtime: dict) -> None:
+    """Tune PyTorch for Apple MPS / 24 GB unified memory."""
+    threads = int(runtime.get("cpu_threads", 4))
+    if threads > 0:
+        torch.set_num_threads(threads)
+    try:
+        torch.set_float32_matmul_precision("high")
+    except Exception:
+        pass
+
+
+def _category_artifacts(config: dict, category: str) -> Path:
+    return (Path(config["experiment"]["outputs_root"])
+            / config["experiment"]["name"] / category)
+
+
+def _load_baseline(category: str) -> dict | None:
+    """Original (non-auto) model test metrics, for progress comparison."""
+    path = PROJECT_ROOT / "outputs" / "evaluations" / category / "metrics.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    img, pix = data.get("image_level", {}), data.get("pixel_level", {})
+    return {"image_roc_auc": img.get("roc_auc"), "image_f1": img.get("f1"),
+            "image_recall": img.get("recall"),
+            "pixel_roc_auc": pix.get("roc_auc"), "pixel_f1": pix.get("f1")}
+
+
+def run_category(config: dict, category: str, device_override: str | None = None,
+                 trials: list | None = None, report_name: str = "report.json",
+                 write_best: bool = True) -> dict:
     runtime = config["runtime"]
+    _configure_runtime(runtime)
     seed = int(config.get("seed", 42))
     objective = config["objective"]
     constraints = config["constraints"]
@@ -134,9 +169,11 @@ def run_category(config: dict, category: str, device_override: str | None = None
     (artifacts_root / "scores").mkdir(parents=True, exist_ok=True)
     (artifacts_root / "trials").mkdir(parents=True, exist_ok=True)
 
-    trials = searcher.expand_grid(config["search"])
+    if trials is None:
+        trials = searcher.expand_grid(config["search"])
     print(f"[{category}] {len(trials)} trial(s) across "
-          f"{len(searcher.group_by_feature(trials))} feature group(s)")
+          f"{len(searcher.group_by_feature(trials))} feature group(s) "
+          f"(report={report_name})")
 
     results: list[dict] = []
     for fkey, group in searcher.group_by_feature(trials).items():
@@ -167,7 +204,7 @@ def run_category(config: dict, category: str, device_override: str | None = None
             if bank_path.is_file():
                 bank = torch.load(bank_path, map_location="cpu", weights_only=True)["bank"]
             else:
-                capacity = max(1, round(float(trial["coreset_sampling_ratio"]) * total_patches))
+                capacity = searcher.trial_capacity(trial, total_patches)
                 arrays = feature_cache.iter_arrays(cache_dir)
                 if trial["coreset_sampling"] == "kcenter":
                     bank = kcenter_greedy.build_kcenter_bank(
@@ -225,17 +262,22 @@ def run_category(config: dict, category: str, device_override: str | None = None
     feasible, rejected = model_selector.rank(results, objective, constraints)
     report = {
         "category": category, "experiment": config["experiment"]["name"],
+        "report_file": report_name,
         "objective": objective, "constraints": constraints,
         "environment": environment(), "seed": seed,
         "num_trials": len(results), "num_feasible": len(feasible), "num_rejected": len(rejected),
         "trials": feasible + rejected, "winner": feasible[0] if feasible else None,
+        "baseline": _load_baseline(category),
     }
-    (artifacts_root / "report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    (artifacts_root / report_name).write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
 
     if not feasible:
         raise model_selector.NoFeasibleModelError(
-            f"[{category}] no feasible model among {len(results)} trials; see {artifacts_root / 'report.json'}"
+            f"[{category}] no feasible model among {len(results)} trials; "
+            f"see {artifacts_root / report_name}"
         )
+    if not write_best:
+        return report
 
     winner = feasible[0]
     winner_trial = winner["trial"]
@@ -273,9 +315,10 @@ def run_category(config: dict, category: str, device_override: str | None = None
     print(f"[{category}]   artifacts: {artifacts_root}")
     return report
 
-def run_category_with_fallback(config: dict, category: str, device_override: str | None = None) -> dict:
+def run_category_with_fallback(config: dict, category: str, device_override: str | None = None,
+                               **kwargs) -> dict:
     try:
-        return run_category(config, category, device_override)
+        return run_category(config, category, device_override, **kwargs)
     except model_selector.NoFeasibleModelError:
         # Not a device failure: the category ran to completion but no combo met
         # the constraints. Re-raise so main() reports it once (no CPU re-run).
@@ -292,7 +335,38 @@ def run_category_with_fallback(config: dict, category: str, device_override: str
         except Exception:
             pass
         gc.collect()
-        return run_category(config, category, "cpu")
+        return run_category(config, category, "cpu", **kwargs)
+
+def _run_category(config: dict, category: str, device_override: str | None, which: str) -> dict:
+    rounds = config.get("search", {}).get("rounds")
+    if not rounds or which == "grid":
+        return run_category_with_fallback(config, category, device_override)
+    if which == "all":
+        indices = list(range(len(rounds)))
+    else:
+        idx = int(which) - 1
+        if not 0 <= idx < len(rounds):
+            raise ValueError(f"--round {which} out of range (1..{len(rounds)})")
+        indices = [idx]
+    winner = None
+    report = None
+    for i in indices:
+        if i > 0:
+            prev = _category_artifacts(config, category) / f"report_round{i}.json"
+            if not prev.is_file():
+                raise RuntimeError(f"Missing {prev}; run --round {i} (or --round all) first.")
+            prev_report = json.loads(prev.read_text(encoding="utf-8"))
+            winner = (prev_report.get("winner") or {}).get("trial")
+            if winner is None:
+                raise RuntimeError(f"Round {i} has no winner; cannot chain to round {i + 1}.")
+        trials = searcher.expand_round(rounds[i], winner)
+        is_last = (i == indices[-1])
+        report = run_category_with_fallback(
+            config, category, device_override, trials=trials,
+            report_name=f"report_round{i + 1}.json", write_best=is_last)
+    assert report is not None
+    return report
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -301,6 +375,8 @@ def main() -> None:
     parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"))
     parser.add_argument("--data", type=Path, help="VisA prepared root; overrides data.root")
     parser.add_argument("--dry-run", action="store_true", help="print the parameter grid and exit")
+    parser.add_argument("--round", default=None,
+                        help="staged search: 1|2|3|all (needs search.rounds in config); default = full grid")
     args = parser.parse_args()
 
     config = load_auto_config(args.config)
@@ -317,19 +393,28 @@ def main() -> None:
     if not categories:
         parser.error("No categories specified in experiment.categories or --category")
 
-    trials = searcher.expand_grid(config["search"])
-    groups = searcher.group_by_feature(trials)
-    print(f"Grid: {len(trials)} trial(s) across {len(groups)} feature group(s) "
-          f"-> backbone runs {len(groups)} time(s) total, not {len(trials)}.")
-    for trial in trials:
-        print("  ", searcher.trial_to_json(trial))
+    rounds = config.get("search", {}).get("rounds")
+    if rounds:
+        print(f"Staged search configured: {len(rounds)} round(s).")
+        for i, rnd in enumerate(rounds, 1):
+            preview = searcher.expand_round(rnd)
+            print(f"  R{i} {rnd.get('name', '')}: {len(preview)} trial(s), "
+                  f"{len(searcher.group_by_feature(preview))} feature group(s)")
+    else:
+        trials = searcher.expand_grid(config["search"])
+        groups = searcher.group_by_feature(trials)
+        print(f"Grid: {len(trials)} trial(s) across {len(groups)} feature group(s) "
+              f"-> backbone runs {len(groups)} time(s) total, not {len(trials)}.")
+        for trial in trials:
+            print("  ", searcher.trial_to_json(trial))
     if args.dry_run:
         return
 
+    which = args.round or ("all" if rounds else "grid")
     failed: list[str] = []
     for category in categories:
         try:
-            run_category_with_fallback(config, category, args.device)
+            _run_category(config, category, args.device, which)
         except model_selector.NoFeasibleModelError as error:
             print(str(error))
             failed.append(category)

@@ -50,25 +50,33 @@ constraints:
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
 
-# Parameter grid. Combos that share (backbone, image_size, layers) reuse the same
-# cached features, so only the first combo in each group pays the backbone cost.
+# Staged search (run with --round all|1|2|3). Each round sweeps one lever and
+# pins the rest to the previous round's winner. R1/R2 reuse cached features; R3
+# re-extracts once per (backbone, layers, image_size) and caches it permanently.
+# Memory is bounded because banks use ABSOLUTE sizes (memory_bank_size), not a
+# ratio, so they stay predictable when image_size grows to 384.
 search:
-  backbone:
-    - wide_resnet50_2
-  layers:
-    - [layer2, layer3]
-  image_size:
-    - 256
-  coreset_sampling:        # random | kcenter
-    - random
-    - kcenter
-  coreset_sampling_ratio:  # fraction of cached train patches retained as bank
-    - 0.05
-    - 0.10
-  coreset_candidate_size: 40000   # bounded candidate pool for kcenter
-  num_neighbors:
-    - 3
-    - 9
+  rounds:
+    - name: bank             # R1: best memory-bank construction; features already cached
+      coreset_sampling: [random, kcenter]
+      memory_bank_size: [10000, 25000, 50000]
+      coreset_candidate_size: 100000   # kcenter bank <= candidate//4 = 25000
+      num_neighbors: 9
+    - name: operating_point  # R2: neighbors; bank + features pinned to R1 winner
+      num_neighbors: [3, 5, 9, 15]
+    - name: features         # R3: break the AUROC ceiling (re-extract, cached once)
+      backbone: [wide_resnet50_2, resnet50, resnet34]
+      layers: [[layer2, layer3], [layer3], [layer2, layer3, layer4]]
+      image_size: [256, 384]
+
+  # Full-grid fallback (used when search.rounds is absent, or --round grid):
+  backbone: [wide_resnet50_2]
+  layers: [[layer2, layer3]]
+  image_size: [256]
+  coreset_sampling: [random, kcenter]
+  coreset_sampling_ratio: [0.05, 0.10]
+  coreset_candidate_size: 40000
+  num_neighbors: [3, 9]
 # Image-level target_recall / max_fpr are NOT repeated here; they inherit from
 # the objective / constraints blocks above (single source of truth). Override
 # here ONLY if you intentionally want a different operating point than the
@@ -81,4 +89,4 @@ threshold:
   pixel_strategy: f1
   pixel_target_recall: 0.9
 
-batch_size: 4
+batch_size: 8   # M5 Pro MPS has headroom; drop to 4 if you hit MPS OOM

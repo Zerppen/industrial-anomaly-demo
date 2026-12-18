@@ -46,6 +46,27 @@ def check_constraints(result: dict[str, Any], constraints: dict[str, Any]) -> li
         reasons.append(f"memory bank {bank_mb:.1f}MB > limit {max_mb}MB")
     return reasons
 
+def _section_of(primary_metric: str) -> str:
+    return "pixel" if primary_metric.startswith("pixel") else "image"
+
+
+def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, float, float]:
+    """Sort key: (primary, AUROC, precision), all higher-is-better.
+
+    AUROC and precision are tie-breakers. They matter because under an
+    FPR-constrained recall target the primary metric (e.g. image_recall) is
+    often saturated at 1.0 across every feasible trial; without a tie-breaker
+    the stable sort would keep whichever trial was listed first, which can be a
+    worse-generalizing model.
+    """
+    section = _section_of(primary_metric)
+    primary = metric_value(result, primary_metric)
+    auc = result[section].get("roc_auc")
+    auc = 0.0 if auc is None else float(auc)
+    precision = float(result[section].get("precision", 0.0))
+    return (primary, auc, precision)
+
+
 def rank(results: list[dict[str, Any]], objective: dict[str, Any],
          constraints: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     feasible: list[dict[str, Any]] = []
@@ -56,7 +77,7 @@ def rank(results: list[dict[str, Any]], objective: dict[str, Any],
             rejected.append({**result, "rejection_reasons": reasons})
         else:
             feasible.append(result)
-    feasible.sort(key=lambda r: metric_value(r, objective["primary_metric"]), reverse=True)
+    feasible.sort(key=lambda r: ranking_key(r, objective["primary_metric"]), reverse=True)
     return feasible, rejected
 
 def select(results: list[dict[str, Any]], objective: dict[str, Any],

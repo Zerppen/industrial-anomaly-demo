@@ -18,26 +18,32 @@ from src.models.patchcore import PatchCore, resolve_device
 
 Trial = dict[str, Any]
 
-_GRID_KEYS = (
-    "backbone", "layers", "image_size", "pretrained",
-    "coreset_sampling", "coreset_sampling_ratio", "num_neighbors",
-)
+# Every axis a trial can carry. ``memory_bank_size`` (absolute int, or None) takes
+# precedence over ``coreset_sampling_ratio`` when building a bank; an absolute
+# size keeps memory predictable across image sizes (e.g. 256 vs 384).
+_DEFAULTS: dict[str, Any] = {
+    "backbone": "wide_resnet50_2",
+    "layers": ("layer2", "layer3"),
+    "image_size": 256,
+    "pretrained": True,
+    "coreset_sampling": "random",
+    "coreset_sampling_ratio": 0.1,
+    "memory_bank_size": None,
+    "coreset_candidate_size": 40000,
+    "num_neighbors": 9,
+}
 
-def expand_grid(search: dict[str, Any]) -> list[Trial]:
-    axes = {
-        "backbone": list(search.get("backbone", ["wide_resnet50_2"])),
-        "layers": [tuple(l) for l in search.get("layers", [["layer2", "layer3"]])],
-        "image_size": list(search.get("image_size", [256])),
-        "pretrained": [bool(search.get("pretrained", True))],
-        "coreset_sampling": list(search.get("coreset_sampling", ["random"])),
-        "coreset_sampling_ratio": list(search.get("coreset_sampling_ratio", [0.1])),
-        "num_neighbors": list(search.get("num_neighbors", [9])),
-    }
-    trials: list[Trial] = []
-    for combo in itertools.product(*(axes[k] for k in _GRID_KEYS)):
-        trial = dict(zip(_GRID_KEYS, combo))
-        trial["coreset_candidate_size"] = int(search.get("coreset_candidate_size", 40000))
-        trials.append(trial)
+
+def _as_list(value: Any) -> list:
+    return list(value) if isinstance(value, (list, tuple)) else [value]
+
+
+def _cartesian(axes: dict[str, list]) -> list[Trial]:
+    keys = list(axes.keys())
+    return [dict(zip(keys, combo)) for combo in itertools.product(*[axes[k] for k in keys])]
+
+
+def _dedupe(trials: list[Trial]) -> list[Trial]:
     seen: set[str] = set()
     unique: list[Trial] = []
     for trial in trials:
@@ -46,6 +52,41 @@ def expand_grid(search: dict[str, Any]) -> list[Trial]:
             seen.add(key)
             unique.append(trial)
     return unique
+
+
+def expand_grid(search: dict[str, Any]) -> list[Trial]:
+    """Full cartesian product over a search config (backward-compatible mode)."""
+    axes: dict[str, list] = {}
+    for key, default in _DEFAULTS.items():
+        values = _as_list(search[key]) if key in search else [default]
+        if key == "layers":
+            values = [tuple(v) for v in values]
+        axes[key] = values
+    return _dedupe(_cartesian(axes))
+
+
+def expand_round(round_spec: dict[str, Any], winner: Trial | None = None) -> list[Trial]:
+    """Trials for one search round. Axes present in round_spec are swept; all
+    others are pinned to the previous round's winner (or the defaults for R1)."""
+    axes: dict[str, list] = {}
+    for key, default in _DEFAULTS.items():
+        if key in round_spec:
+            values = _as_list(round_spec[key])
+        elif winner is not None and key in winner:
+            values = [winner[key]]
+        else:
+            values = [default]
+        if key == "layers":
+            values = [tuple(v) for v in values]
+        axes[key] = values
+    return _dedupe(_cartesian(axes))
+
+
+def trial_capacity(trial: Trial, total_patches: int) -> int:
+    """Absolute bank size if configured, else ratio x total cached patches."""
+    if trial.get("memory_bank_size") is not None:
+        return int(trial["memory_bank_size"])
+    return max(1, round(float(trial["coreset_sampling_ratio"]) * int(total_patches)))
 
 def _hash(obj: Any) -> str:
     return hashlib.sha1(json.dumps(obj, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
@@ -57,13 +98,17 @@ def feature_key(trial: Trial) -> str:
     })
 
 def bank_key(trial: Trial, seed: int) -> str:
-    return _hash({
+    spec: dict[str, Any] = {
         "feature": feature_key(trial),
         "coreset_sampling": trial["coreset_sampling"],
-        "coreset_sampling_ratio": trial["coreset_sampling_ratio"],
-        "coreset_candidate_size": trial["coreset_candidate_size"],
+        "coreset_candidate_size": int(trial["coreset_candidate_size"]),
         "seed": int(seed),
-    })
+    }
+    if trial.get("memory_bank_size") is not None:
+        spec["memory_bank_size"] = int(trial["memory_bank_size"])
+    else:
+        spec["coreset_sampling_ratio"] = trial["coreset_sampling_ratio"]
+    return _hash(spec)
 
 def scoring_key(trial: Trial, seed: int) -> str:
     return _hash({"bank": bank_key(trial, seed), "num_neighbors": int(trial["num_neighbors"])})

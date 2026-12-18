@@ -1,0 +1,464 @@
+{
+  "category": "candle",
+  "experiment": "visa-patchcore-auto",
+  "report_file": "report_round2.json",
+  "objective": {
+    "primary_metric": "image_recall",
+    "target_recall": 0.95
+  },
+  "constraints": {
+    "max_fpr": 0.2,
+    "max_inference_latency_ms": 100,
+    "max_memory_bank_size_mb": 512
+  },
+  "environment": {
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "anomalib": "2.9.1",
+    "numpy": "2.5.5",
+    "timestamp": "2026-12-18 11:31:45"
+  },
+  "seed": 42,
+  "num_trials": 4,
+  "num_feasible": 4,
+  "num_rejected": 0,
+  "trials": [
+    {
+      "trial": {
+        "backbone": "wide_resnet50_2",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "image_size": 256,
+        "pretrained": true,
+        "coreset_sampling": "kcenter",
+        "coreset_sampling_ratio": 0.1,
+        "memory_bank_size": 10000,
+        "coreset_candidate_size": 100000,
+        "num_neighbors": 5
+      },
+      "feature_key": "81e7056b7e59",
+      "bank_key": "47d7d48197ee",
+      "scoring_key": "1ecb3e4aea39",
+      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/47d7d48197ee.pt",
+      "bank_size": 10000,
+      "total_train_patches": 921600,
+      "memory_bank_size_mb": 61.44,
+      "inference_latency_ms": 15.648,
+      "image": {
+        "threshold": 29.101852416992188,
+        "roc_auc": 0.955,
+        "average_precision": 0.9520652397661417,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "false_positive_rate": 0.15,
+        "confusion_matrix": [
+          [
+            17,
+            3
+          ],
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "pixel": {
+        "threshold": 36.77696228027344,
+        "roc_auc": 0.9958978386261426,
+        "average_precision": 0.36994627532407526,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "false_positive_rate": 0.0006583268417113443,
+        "confusion_matrix": [
+          [
+            654259,
+            431
+          ],
+          [
+            379,
+            291
+          ]
+        ]
+      },
+      "image_threshold": {
+        "threshold": 29.101852416992188,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "true_positive": 20,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_negative": 17,
+        "false_positive_rate": 0.15,
+        "feasible": true
+      },
+      "pixel_threshold": {
+        "threshold": 36.77696228027344,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "true_positive": 291,
+        "false_positive": 431,
+        "false_negative": 379,
+        "true_negative": 654259,
+        "false_positive_rate": 0.0006583268417113443,
+        "feasible": true
+      }
+    },
+    {
+      "trial": {
+        "backbone": "wide_resnet50_2",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "image_size": 256,
+        "pretrained": true,
+        "coreset_sampling": "kcenter",
+        "coreset_sampling_ratio": 0.1,
+        "memory_bank_size": 10000,
+        "coreset_candidate_size": 100000,
+        "num_neighbors": 9
+      },
+      "feature_key": "81e7056b7e59",
+      "bank_key": "47d7d48197ee",
+      "scoring_key": "2cb1b3720acf",
+      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/47d7d48197ee.pt",
+      "bank_size": 10000,
+      "total_train_patches": 921600,
+      "memory_bank_size_mb": 61.44,
+      "inference_latency_ms": 15.917,
+      "image": {
+        "threshold": 29.825857162475586,
+        "roc_auc": 0.955,
+        "average_precision": 0.9520652397661417,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "false_positive_rate": 0.15,
+        "confusion_matrix": [
+          [
+            17,
+            3
+          ],
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "pixel": {
+        "threshold": 36.77696228027344,
+        "roc_auc": 0.9958978386261426,
+        "average_precision": 0.36994627532407526,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "false_positive_rate": 0.0006583268417113443,
+        "confusion_matrix": [
+          [
+            654259,
+            431
+          ],
+          [
+            379,
+            291
+          ]
+        ]
+      },
+      "image_threshold": {
+        "threshold": 29.825857162475586,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "true_positive": 20,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_negative": 17,
+        "false_positive_rate": 0.15,
+        "feasible": true
+      },
+      "pixel_threshold": {
+        "threshold": 36.77696228027344,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "true_positive": 291,
+        "false_positive": 431,
+        "false_negative": 379,
+        "true_negative": 654259,
+        "false_positive_rate": 0.0006583268417113443,
+        "feasible": true
+      }
+    },
+    {
+      "trial": {
+        "backbone": "wide_resnet50_2",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "image_size": 256,
+        "pretrained": true,
+        "coreset_sampling": "kcenter",
+        "coreset_sampling_ratio": 0.1,
+        "memory_bank_size": 10000,
+        "coreset_candidate_size": 100000,
+        "num_neighbors": 15
+      },
+      "feature_key": "81e7056b7e59",
+      "bank_key": "47d7d48197ee",
+      "scoring_key": "3839625c3cdc",
+      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/47d7d48197ee.pt",
+      "bank_size": 10000,
+      "total_train_patches": 921600,
+      "memory_bank_size_mb": 61.44,
+      "inference_latency_ms": 15.68,
+      "image": {
+        "threshold": 29.82802391052246,
+        "roc_auc": 0.955,
+        "average_precision": 0.9520652397661417,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "false_positive_rate": 0.15,
+        "confusion_matrix": [
+          [
+            17,
+            3
+          ],
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "pixel": {
+        "threshold": 36.77696228027344,
+        "roc_auc": 0.9958978386261426,
+        "average_precision": 0.36994627532407526,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "false_positive_rate": 0.0006583268417113443,
+        "confusion_matrix": [
+          [
+            654259,
+            431
+          ],
+          [
+            379,
+            291
+          ]
+        ]
+      },
+      "image_threshold": {
+        "threshold": 29.82802391052246,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "true_positive": 20,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_negative": 17,
+        "false_positive_rate": 0.15,
+        "feasible": true
+      },
+      "pixel_threshold": {
+        "threshold": 36.77696228027344,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "true_positive": 291,
+        "false_positive": 431,
+        "false_negative": 379,
+        "true_negative": 654259,
+        "false_positive_rate": 0.0006583268417113443,
+        "feasible": true
+      }
+    },
+    {
+      "trial": {
+        "backbone": "wide_resnet50_2",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "image_size": 256,
+        "pretrained": true,
+        "coreset_sampling": "kcenter",
+        "coreset_sampling_ratio": 0.1,
+        "memory_bank_size": 10000,
+        "coreset_candidate_size": 100000,
+        "num_neighbors": 3
+      },
+      "feature_key": "81e7056b7e59",
+      "bank_key": "47d7d48197ee",
+      "scoring_key": "3c9ed375248f",
+      "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/47d7d48197ee.pt",
+      "bank_size": 10000,
+      "total_train_patches": 921600,
+      "memory_bank_size_mb": 61.44,
+      "inference_latency_ms": 15.886,
+      "image": {
+        "threshold": 29.730955123901367,
+        "roc_auc": 0.9475,
+        "average_precision": 0.9444203122299097,
+        "precision": 0.8636363636363636,
+        "recall": 0.95,
+        "f1": 0.9047619047619048,
+        "false_positive_rate": 0.15,
+        "confusion_matrix": [
+          [
+            17,
+            3
+          ],
+          [
+            1,
+            19
+          ]
+        ]
+      },
+      "pixel": {
+        "threshold": 36.77696228027344,
+        "roc_auc": 0.9958978386261426,
+        "average_precision": 0.36994627532407526,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "false_positive_rate": 0.0006583268417113443,
+        "confusion_matrix": [
+          [
+            654259,
+            431
+          ],
+          [
+            379,
+            291
+          ]
+        ]
+      },
+      "image_threshold": {
+        "threshold": 29.730955123901367,
+        "precision": 0.8636363636363636,
+        "recall": 0.95,
+        "f1": 0.9047619047619048,
+        "true_positive": 19,
+        "false_positive": 3,
+        "false_negative": 1,
+        "true_negative": 17,
+        "false_positive_rate": 0.15,
+        "feasible": true
+      },
+      "pixel_threshold": {
+        "threshold": 36.77696228027344,
+        "precision": 0.40304709141274236,
+        "recall": 0.4343283582089552,
+        "f1": 0.418103448275862,
+        "true_positive": 291,
+        "false_positive": 431,
+        "false_negative": 379,
+        "true_negative": 654259,
+        "false_positive_rate": 0.0006583268417113443,
+        "feasible": true
+      }
+    }
+  ],
+  "winner": {
+    "trial": {
+      "backbone": "wide_resnet50_2",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "image_size": 256,
+      "pretrained": true,
+      "coreset_sampling": "kcenter",
+      "coreset_sampling_ratio": 0.1,
+      "memory_bank_size": 10000,
+      "coreset_candidate_size": 100000,
+      "num_neighbors": 5
+    },
+    "feature_key": "81e7056b7e59",
+    "bank_key": "47d7d48197ee",
+    "scoring_key": "1ecb3e4aea39",
+    "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/47d7d48197ee.pt",
+    "bank_size": 10000,
+    "total_train_patches": 921600,
+    "memory_bank_size_mb": 61.44,
+    "inference_latency_ms": 15.648,
+    "image": {
+      "threshold": 29.101852416992188,
+      "roc_auc": 0.955,
+      "average_precision": 0.9520652397661417,
+      "precision": 0.8695652173913043,
+      "recall": 1.0,
+      "f1": 0.9302325581395349,
+      "false_positive_rate": 0.15,
+      "confusion_matrix": [
+        [
+          17,
+          3
+        ],
+        [
+          0,
+          20
+        ]
+      ]
+    },
+    "pixel": {
+      "threshold": 36.77696228027344,
+      "roc_auc": 0.9958978386261426,
+      "average_precision": 0.36994627532407526,
+      "precision": 0.40304709141274236,
+      "recall": 0.4343283582089552,
+      "f1": 0.418103448275862,
+      "false_positive_rate": 0.0006583268417113443,
+      "confusion_matrix": [
+        [
+          654259,
+          431
+        ],
+        [
+          379,
+          291
+        ]
+      ]
+    },
+    "image_threshold": {
+      "threshold": 29.101852416992188,
+      "precision": 0.8695652173913043,
+      "recall": 1.0,
+      "f1": 0.9302325581395349,
+      "true_positive": 20,
+      "false_positive": 3,
+      "false_negative": 0,
+      "true_negative": 17,
+      "false_positive_rate": 0.15,
+      "feasible": true
+    },
+    "pixel_threshold": {
+      "threshold": 36.77696228027344,
+      "precision": 0.40304709141274236,
+      "recall": 0.4343283582089552,
+      "f1": 0.418103448275862,
+      "true_positive": 291,
+      "false_positive": 431,
+      "false_negative": 379,
+      "true_negative": 654259,
+      "false_positive_rate": 0.0006583268417113443,
+      "feasible": true
+    }
+  },
+  "baseline": {
+    "image_roc_auc": 0.9509375,
+    "image_f1": 0.8421052631578947,
+    "image_recall": 0.8,
+    "pixel_roc_auc": 0.9911652201831654,
+    "pixel_f1": 0.29917435648373
+  }
+}
