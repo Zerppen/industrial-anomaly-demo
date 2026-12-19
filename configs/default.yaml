@@ -9,7 +9,7 @@ runtime:
 
 data:
   root: datasets/visa/1cls
-  validation_fraction: 0.2 # Stratified carve-out from the official test rows; remaining rows stay held out
+  validation_fraction: 0.4 # Stratified carve-out from the official test rows; remaining rows stay held out (40+40 per category vs 20+20 at 0.2)
   categories:
     - candle
     - capsules

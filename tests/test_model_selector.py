@@ -94,6 +94,22 @@ def test_cross_section_tie_break_prefers_higher_pixel_auroc() -> None:
     assert winner["pixel"]["roc_auc"] == 0.99
 
 
+def test_pixel_ap_and_f1_gates_reject_weak_localisation() -> None:
+    # Pixel AUROC alone is inflated by background; AP/F1 gates must reject a
+    # model that clears AUROC but localises poorly.
+    con = {**CON_LOOSE, "min_pixel_auroc": 0.95, "min_pixel_average_precision": 0.30,
+           "min_pixel_f1": 0.30}
+    weak = _result(pixel_auc=0.99)
+    weak["pixel"]["average_precision"] = 0.20
+    weak["pixel"]["f1"] = 0.25
+    with pytest.raises(NoFeasibleModelError):
+        select([weak], OBJ, con)
+    strong = _result(pixel_auc=0.99)
+    strong["pixel"]["average_precision"] = 0.36
+    strong["pixel"]["f1"] = 0.44
+    assert select([strong], OBJ, con)["pixel"]["average_precision"] == 0.36
+
+
 def test_rejected_are_sorted_for_best_available_seed() -> None:
     # Both infeasible (fpr over the tight limit). The staged pipeline needs a
     # deterministic best-available seed for the next round: rejected[0] must be

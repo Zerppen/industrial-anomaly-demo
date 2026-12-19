@@ -1,46 +1,46 @@
 {
   "image": {
-    "threshold": 32.688995361328125,
-    "roc_auc": 0.9509375,
-    "average_precision": 0.9525369446567207,
-    "precision": 0.8902439024390244,
-    "recall": 0.9125,
-    "f1": 0.9012345679012346,
-    "false_positive_rate": 0.1125,
+    "threshold": 33.974809646606445,
+    "roc_auc": 0.9672222222222222,
+    "average_precision": 0.9700930406598154,
+    "precision": 0.8805970149253731,
+    "recall": 0.9833333333333333,
+    "f1": 0.9291338582677166,
+    "false_positive_rate": 0.13333333333333333,
     "confusion_matrix": [
       [
-        71,
-        9
+        52,
+        8
       ],
       [
-        7,
-        73
+        1,
+        59
       ]
     ]
   },
   "pixel": {
-    "threshold": 38.69595718383789,
-    "roc_auc": 0.9940102459617767,
-    "average_precision": 0.28664941940587446,
-    "precision": 0.336806342015855,
-    "recall": 0.39359449444150346,
-    "f1": 0.3629927987306237,
-    "false_positive_rate": 0.001118555413189327,
+    "threshold": 37.83627510070801,
+    "roc_auc": 0.9954941239600792,
+    "average_precision": 0.3054613547309973,
+    "precision": 0.2224622030237581,
+    "recall": 0.5842059336823735,
+    "f1": 0.32222355913849116,
+    "false_positive_rate": 0.0023831493012484036,
     "confusion_matrix": [
       [
-        2614734,
-        2928
+        1959108,
+        4680
       ],
       [
-        2291,
-        1487
+        953,
+        1339
       ]
     ]
   },
-  "image_threshold": 32.688995361328125,
-  "pixel_threshold": 38.69595718383789,
-  "test_images": 160,
-  "anomalous_images": 80,
+  "image_threshold": 33.974809646606445,
+  "pixel_threshold": 37.83627510070801,
+  "test_images": 120,
+  "anomalous_images": 60,
   "pixel_metric_size": [
     128,
     128
@@ -56,11 +56,13 @@
     "constraints": {
       "max_fpr": 0.1,
       "min_pixel_auroc": 0.95,
+      "min_pixel_average_precision": 0.25,
+      "min_pixel_f1": 0.3,
       "max_inference_latency_ms": 100,
       "max_memory_bank_size_mb": 512
     },
     "rank": 1,
-    "feasible_count": 8
+    "feasible_count": 3
   },
   "visualizations_saved": 24
 }

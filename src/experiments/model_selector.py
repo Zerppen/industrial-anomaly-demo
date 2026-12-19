@@ -48,6 +48,18 @@ def check_constraints(result: dict[str, Any], constraints: dict[str, Any]) -> li
     pixel_auc = result.get("pixel", {}).get("roc_auc")
     if min_pixel_auroc is not None and (pixel_auc is None or pixel_auc < min_pixel_auroc - 1e-12):
         reasons.append(f"pixel auroc {pixel_auc} < min_pixel_auroc {min_pixel_auroc}")
+    # Pixel AUROC alone is inflated by the huge true-negative background: a
+    # model can clear 0.95 while localising poorly. Gate on the imbalance-aware
+    # average precision and on the F1 at the chosen pixel threshold as well.
+    pixel = result.get("pixel", {})
+    min_pixel_ap = constraints.get("min_pixel_average_precision")
+    pixel_ap = pixel.get("average_precision")
+    if min_pixel_ap is not None and (pixel_ap is None or pixel_ap < min_pixel_ap - 1e-12):
+        reasons.append(f"pixel average_precision {pixel_ap} < min_pixel_average_precision {min_pixel_ap}")
+    min_pixel_f1 = constraints.get("min_pixel_f1")
+    pixel_f1 = pixel.get("f1")
+    if min_pixel_f1 is not None and (pixel_f1 is None or pixel_f1 < min_pixel_f1 - 1e-12):
+        reasons.append(f"pixel f1 {pixel_f1} < min_pixel_f1 {min_pixel_f1}")
     return reasons
 
 def _section_of(primary_metric: str) -> str:
@@ -81,12 +93,16 @@ def ranking_key(result: dict[str, Any], primary_metric: str) -> tuple[float, ...
     def _prec(sec: str) -> float:
         return float(result.get(sec, {}).get("precision", 0.0))
 
+    def _ap(sec: str) -> float:
+        value = result.get(sec, {}).get("average_precision")
+        return 0.0 if value is None else float(value)
+
     image_fpr = float(result.get("image", {}).get("false_positive_rate", 1.0))
     return (
         metric_value(result, primary_metric),
         -image_fpr,
         _auc(section), _prec(section),
-        _auc(other), _prec(other),
+        _auc(other), _prec(other), _ap(other),
     )
 
 

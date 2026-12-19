@@ -80,8 +80,11 @@ def _sync(device: torch.device) -> None:
             pass
 
 def measure_latency_ms(model, loader: DataLoader, device: torch.device,
-                       warmup: int = 3, runs: int = 20) -> float:
-    images = next(iter(loader))[0]
+                       warmup: int = 3, runs: int = 20, latency_batch: int = 1) -> float:
+    # Measure on a single-image slice by default: the production operating
+    # point is one part at a time, so amortised batch latency would flatter
+    # large memory banks and hide their per-image cost.
+    images = next(iter(loader))[0][: max(1, latency_batch)]
     for _ in range(max(0, warmup)):
         model.predict(images)
     times: list[float] = []
@@ -260,15 +263,19 @@ def run_category(config: dict, category: str, device_override: str | None = None
             pixel_metrics = metrics.classification_metrics(
                 cached_scores["pixel_labels"], cached_scores["pixel_scores"], pixel_point["threshold"])
 
-            latency_path = score_dir / "latency.json"
+            latency_batch = max(1, int(eval_cfg.get("latency_batch", 1)))
+            latency_path = score_dir / f"latency_batch{latency_batch}.json"
             if latency_path.is_file():
                 latency_ms = float(json.loads(latency_path.read_text(encoding="utf-8"))["ms_per_image"])
             else:
                 latency_ms = measure_latency_ms(
                     model, val_loader, model.device,
                     warmup=int(eval_cfg.get("latency_warmup", 3)),
-                    runs=int(eval_cfg.get("latency_runs", 20)))
-                latency_path.write_text(json.dumps({"ms_per_image": latency_ms}, indent=2), encoding="utf-8")
+                    runs=int(eval_cfg.get("latency_runs", 20)),
+                    latency_batch=latency_batch)
+                latency_path.write_text(json.dumps(
+                    {"ms_per_image": latency_ms, "latency_batch": latency_batch},
+                    indent=2), encoding="utf-8")
 
             bank_mb = bank.numel() * 4 / 1e6
             result = {

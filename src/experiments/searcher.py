@@ -139,6 +139,7 @@ def build_trial_model(trial: Trial, runtime: dict[str, Any],
         device=device, pretrained=bool(trial["pretrained"]),
         backbone=str(trial["backbone"]), layers=tuple(trial["layers"]),
         num_neighbors=int(trial["num_neighbors"]),
+        coreset_sampling_ratio=float(trial.get("coreset_sampling_ratio", 0.1)),
     )
 
 def trial_to_json(trial: Trial) -> dict[str, Any]:

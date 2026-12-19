@@ -3,7 +3,8 @@
     "backbone": "wide_resnet50_2",
     "layers": [
       "layer2",
-      "layer3"
+      "layer3",
+      "layer4"
     ],
     "image_size": 384,
     "pretrained": true,
@@ -11,76 +12,76 @@
     "coreset_sampling_ratio": 0.1,
     "memory_bank_size": 10000,
     "coreset_candidate_size": 200000,
-    "num_neighbors": 3
+    "num_neighbors": 9
   },
-  "feature_key": "86d7a5fbb565",
-  "bank_key": "d4d865a0403c",
-  "scoring_key": "dfb90ba771fb",
-  "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/d4d865a0403c.pt",
+  "feature_key": "869e00273f84",
+  "bank_key": "a0de106608c2",
+  "scoring_key": "f64001d24951",
+  "bank_path": "/Users/jaympion/github.com/zerppen/industrial-anomaly-demo/artifacts/auto/visa-patchcore-auto/candle/banks/a0de106608c2.pt",
   "bank_size": 10000,
   "total_train_patches": 2073600,
-  "memory_bank_size_mb": 61.44,
-  "inference_latency_ms": 33.177,
+  "memory_bank_size_mb": 143.36,
+  "inference_latency_ms": 67.035,
   "image": {
-    "threshold": 32.688995361328125,
-    "roc_auc": 0.9875,
-    "average_precision": 0.9880610617452723,
-    "precision": 0.9090909090909091,
+    "threshold": 33.974809646606445,
+    "roc_auc": 0.985625,
+    "average_precision": 0.9840857655276554,
+    "precision": 0.9523809523809523,
     "recall": 1.0,
-    "f1": 0.9523809523809523,
-    "false_positive_rate": 0.1,
+    "f1": 0.975609756097561,
+    "false_positive_rate": 0.05,
     "confusion_matrix": [
       [
-        18,
+        38,
         2
       ],
       [
         0,
-        20
+        40
       ]
     ]
   },
   "pixel": {
-    "threshold": 38.69595718383789,
-    "roc_auc": 0.996824648118778,
-    "average_precision": 0.3668093726193805,
-    "precision": 0.3610586011342155,
-    "recall": 0.5650887573964497,
-    "f1": 0.44059976931949246,
-    "false_positive_rate": 0.0010325592194096694,
+    "threshold": 37.83627510070801,
+    "roc_auc": 0.9931229981185877,
+    "average_precision": 0.2790477563929962,
+    "precision": 0.3069279602539332,
+    "recall": 0.5143385753931545,
+    "f1": 0.38444252376836646,
+    "false_positive_rate": 0.0019189061547138148,
     "confusion_matrix": [
       [
-        654008,
-        676
+        1306047,
+        2511
       ],
       [
-        294,
-        382
+        1050,
+        1112
       ]
     ]
   },
   "image_threshold": {
-    "threshold": 32.688995361328125,
-    "precision": 0.9090909090909091,
+    "threshold": 33.974809646606445,
+    "precision": 0.9523809523809523,
     "recall": 1.0,
-    "f1": 0.9523809523809523,
-    "true_positive": 20,
+    "f1": 0.975609756097561,
+    "true_positive": 40,
     "false_positive": 2,
     "false_negative": 0,
-    "true_negative": 18,
-    "false_positive_rate": 0.1,
+    "true_negative": 38,
+    "false_positive_rate": 0.05,
     "feasible": true
   },
   "pixel_threshold": {
-    "threshold": 38.69595718383789,
-    "precision": 0.3610586011342155,
-    "recall": 0.5650887573964497,
-    "f1": 0.44059976931949246,
-    "true_positive": 382,
-    "false_positive": 676,
-    "false_negative": 294,
-    "true_negative": 654008,
-    "false_positive_rate": 0.0010325592194096694,
+    "threshold": 37.83627510070801,
+    "precision": 0.3069279602539332,
+    "recall": 0.5143385753931545,
+    "f1": 0.38444252376836646,
+    "true_positive": 1112,
+    "false_positive": 2511,
+    "false_negative": 1050,
+    "true_negative": 1306047,
+    "false_positive_rate": 0.0019189061547138148,
     "feasible": true
   }
 }

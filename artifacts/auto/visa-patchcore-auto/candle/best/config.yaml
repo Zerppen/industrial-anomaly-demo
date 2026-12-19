@@ -11,6 +11,7 @@ runtime:
   mps_fallback_to_cpu: true
 data:
   root: /Users/jaympion/github.com/zerppen/industrial-anomaly-demo/datasets/visa/1cls
+  validation_fraction: 0.4
   image_size: 256
   categories:
   - candle
@@ -31,6 +32,8 @@ objective:
 constraints:
   max_fpr: 0.1
   min_pixel_auroc: 0.95
+  min_pixel_average_precision: 0.25
+  min_pixel_f1: 0.3
   max_inference_latency_ms: 100
   max_memory_bank_size_mb: 512
 search:
@@ -52,6 +55,11 @@ search:
     - 9
     - 15
   - name: features
+    coreset_sampling:
+    - kcenter
+    memory_bank_size:
+    - 10000
+    coreset_candidate_size: 200000
     backbone:
     - wide_resnet50_2
     - resnet50
@@ -99,4 +107,9 @@ threshold:
   strategy: maximize_recall_under_fpr_constraint
   pixel_strategy: f1
   pixel_target_recall: 0.9
+evaluation:
+  pixel_metric_size: 128
+  latency_batch: 1
+  latency_warmup: 3
+  latency_runs: 20
 batch_size: 8
